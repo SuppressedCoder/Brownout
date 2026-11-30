@@ -3558,11 +3558,8 @@ h4 {
 .flist.one-row > * {
   flex: none;
 }
-.flist.one-row > .fchip {
+.flist.one-row > .fchip:not(.add) {
   max-width: 70%;
-}
-.flist.one-row.typing-end {
-  justify-content: flex-end;
 }
 .strip-more {
   flex: none;

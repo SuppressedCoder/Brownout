@@ -992,15 +992,18 @@ async function main() {
       const strip = page.locator(`[data-panel="${gid}"] .field-strip`);
       const more = strip.locator('[data-testid=strip-more]');
       const label = (await more.count()) ? await more.innerText() : '';
-      const visible = await strip
-        .locator('[data-testid=fchip]')
-        .evaluateAll((els) => els.filter((e) => (e as unknown as { style: { visibility: string } }).style.visibility !== 'hidden').length);
+      const fill = (await page.evaluate(`(() => {
+        const list = document.querySelector('[data-panel="${gid}"] .field-strip .flist');
+        const shown = [...list.querySelectorAll(':scope > [data-testid=fchip]')].filter((c) => c.style.display !== 'none');
+        return { shown: shown.length, gap: list.getBoundingClientRect().right - shown[shown.length - 1].getBoundingClientRect().right };
+      })()`)) as { shown: number; gap: number };
       check(
-        'a strip with more fields than fit stays one row, shows whole chips only, and says how many are left',
+        'a strip with more fields than fit stays one row, fills it without a gap, and says how many are left',
         ((await strip.evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 32 &&
           /^\+\d+ more$/.test(label) &&
-          Number(label.slice(1).split(' ')[0]) === 12 - visible,
-        `${label} | ${visible} shown`,
+          Number(label.slice(1).split(' ')[0]) === 12 - fill.shown &&
+          fill.gap < 105,
+        `${label} | ${JSON.stringify(fill)}`,
       );
       await more.click();
       await page.waitForSelector('[data-testid=panel-sheet]');

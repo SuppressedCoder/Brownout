@@ -464,6 +464,9 @@ export interface FieldListItem {
   note?: string;
 }
 
+/** The narrowest a shortened chip gets in a one-row strip; a chip with less room leaves the row. */
+const MIN_CHIP = 100;
+
 export function FieldList({
   items,
   spec,
@@ -514,7 +517,7 @@ export function FieldList({
   useEffect(() => {
     if (fit === null) setOver(null);
   }, [fit]);
-  // one row: count what the row cuts off (while typing, the row shows its end, where + Field is)
+  // one row: count what the row leaves out
   const overflowRef = useRef(onOverflow);
   overflowRef.current = onOverflow;
   const lastOverflow = useRef('');
@@ -522,17 +525,27 @@ export function FieldList({
     const el = rootRef.current;
     if (!el || !overflowRef.current) return;
     const measure = () => {
-      const box = el.getBoundingClientRect();
-      const right = box.right + 0.5;
       const chips = [...el.querySelectorAll<HTMLElement>(':scope > [data-testid=fchip], :scope > [data-testid=fchip-auto]')];
-      // a chip the row cuts off is hidden whole, never shown in part
-      const hidden = chips.filter((c) => {
-        const r = c.getBoundingClientRect();
-        const cut = r.right > right || r.left < box.left - 0.5;
-        c.style.visibility = cut ? 'hidden' : '';
-        return cut;
-      }).length;
-      const addHidden = !!addRef.current && addRef.current.getBoundingClientRect().right > right;
+      const add = addRef.current;
+      for (const c of [...chips, add]) if (c) ((c.style.display = ''), (c.style.maxWidth = ''));
+      const right = el.getBoundingClientRect().right + 0.5;
+      let hidden = 0;
+      let addHidden = false;
+      if (add && add.getBoundingClientRect().right > right) {
+        // the row is full: chips that fit stay; the first that doesn't is shortened (its name loses the
+        // start of its folder first) if there is room for a useful part of it, and the rest leave the row,
+        // so there is never an empty gap. While typing, + Field keeps its place at the end.
+        const limit = typing ? right - add.offsetWidth - 4 : right;
+        let cut = false;
+        for (const c of chips) {
+          const r = c.getBoundingClientRect();
+          if (!cut && r.right <= limit) continue;
+          if (!cut && limit - r.left >= MIN_CHIP) c.style.maxWidth = `${Math.floor(limit - r.left)}px`;
+          else ((c.style.display = 'none'), hidden++);
+          cut = true;
+        }
+        if (!typing) ((add.style.display = 'none'), (addHidden = true));
+      }
       const sig = `${hidden}|${addHidden}`;
       if (sig !== lastOverflow.current) {
         lastOverflow.current = sig;
@@ -607,7 +620,7 @@ export function FieldList({
   return (
     <div
       ref={rootRef}
-      className={`flist${fit === 'ok' ? ' lit' : ''}${onOverflow ? ` one-row${typing ? ' typing-end' : ''}` : ''}${vertical ? ' column' : ''} ${className}`}
+      className={`flist${fit === 'ok' ? ' lit' : ''}${onOverflow ? ' one-row' : ''}${vertical ? ' column' : ''} ${className}`}
       data-testid={testId}
       onDragEnter={(e) => dragOver(e, items.length, 'add')}
       onDragOver={(e) => dragOver(e, items.length, 'add')}
