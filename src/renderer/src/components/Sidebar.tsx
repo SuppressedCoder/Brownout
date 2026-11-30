@@ -31,7 +31,7 @@ import { toast } from '../state/ui';
 import { Icon } from './Icon';
 import { FolderGroups } from './FolderGroups';
 import { InPanels } from './InPanels';
-import { useFieldPanels, linkStore, pointAtField, panelColorVar, inPanelsStore } from '../lib/panelLinks';
+import { useFieldPanels, linkStore, pointAtField, inPanelsStore } from '../lib/panelLinks';
 
 interface Node {
   name: string;
@@ -491,7 +491,7 @@ function FieldRow({
       {panels && (
         <span className="row-pns" data-testid="row-panels">
           {panels.map((n) => (
-            <span key={n} className="pn small" style={{ background: panelColorVar(n) }}>
+            <span key={n} className="pn small">
               {n}
             </span>
           ))}

@@ -188,15 +188,6 @@ export function severityColor(sev: string): string {
   return sev === 'error' ? p.err : sev === 'warning' ? p.warn : p.fg2;
 }
 
-/**
- * The badge behind a panel's number (tabs, the field list); see lib/panelLinks.ts. Neutral: the number
- * names the panel, and hues are kept for logs.
- */
-export function panelColors(): string[] {
-  const p = T();
-  return Array(8).fill(p.id === 'contrast' ? '#d6d6d6' : p.dark ? '#aab1bb' : '#5a6370');
-}
-
 export function applyTheme(): void {
   const p = T();
   const root = document.documentElement;
@@ -218,8 +209,6 @@ export function applyTheme(): void {
   set('--warn-text', p.warnText);
   set('--accent-soft', withAlpha(p.accent, 0.2));
   set('--on-accent', p.onAccent);
-  panelColors().forEach((c, i) => set(`--panel-${i + 1}`, c));
-  set('--on-panel', p.dark ? 'rgba(0,0,0,0.85)' : '#ffffff');
   root.dataset.theme = p.id;
   root.style.colorScheme = p.dark ? 'dark' : 'light';
 }

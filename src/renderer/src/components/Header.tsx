@@ -98,7 +98,6 @@ export function Header() {
           <span
             key={l.id}
             className={`log-chip${l.visible ? '' : ' hidden-log'}`}
-            style={{ borderColor: l.color }}
             title={`${l.fileName} · ${fileSize(l.size)} · offset ${l.offset.toFixed(2)} s${i === 0 ? ' · primary (alignment reference)' : ''}`}
           >
             <span className="dot" style={{ background: l.color }} onClick={() => setLogVisible(l.id, !l.visible)} title="Show / hide" />

@@ -129,7 +129,7 @@ From left to right:
   - **the close button** closes it;
   - **hover** for the file name, size and alignment offset.
 - **Close all**, next to the log chips when two or more logs are open, closes every log at once (also in the File menu).
-- **View switch: Panels, Video, Power, Robot** (Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4). See section 9; Robot setup is section 12.
+- **View switch: Panels, Video, Power, Robot** (Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4): one row of four words in the header, the view you are in filled. The words stay in compact view. See section 9; Robot setup is section 12.
 - **Align:** how logs are lined up (section 4).
 - **Preset menu** and **Add panel** (only in the Panels view, section 7).
 - **Potato mode**, **Settings** (Ctrl+,), and the **help** button: this guide and the shortcuts and tips (?, or F1 for the guide).
@@ -229,7 +229,7 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 ## 7. Panels and the grid (the Panels view)
 
 - **Add panel** (header) adds any panel type. New panels open as tabs in the active group.
-- **Panel numbers:** each panel's tab starts with its number in a grey square, counted in reading order. The field list shows the same squares next to each field the panel shows.
+- **Panel numbers:** each panel's tab starts with its number in an outlined square, counted in reading order. The field list shows the same squares next to each field the panel shows.
 - **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup. While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
 - **Arrange:** drag a panel's tab onto another panel's edge to split it, or onto its tabs to stack it. Drag the borders between panels to resize them.
 - **Maximize one panel:** the button at its top right (it shows on hover), **double-click its tab**, or **Ctrl+Enter**. The same again restores it. The timeline stays visible, and maximizing never marks a preset as changed.

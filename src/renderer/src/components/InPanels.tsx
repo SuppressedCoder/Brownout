@@ -19,7 +19,7 @@ import { panelStore, PANEL_TITLES, panelAccepts, addFieldsToPanel, type PanelSet
 import { sessionStore, type LogEntry } from '../state/session';
 import { timeStore } from '../state/time';
 import { toast } from '../state/ui';
-import { gridStore, linkStore, pointAtField, panelColorVar, shownKeys, inPanelsStore, toggleSectionCollapsed } from '../lib/panelLinks';
+import { gridStore, linkStore, pointAtField, shownKeys, inPanelsStore, toggleSectionCollapsed } from '../lib/panelLinks';
 import { useFieldIndex, keyMatchesSearch, groupByFolder, specAccepts, specReason } from '../lib/fields';
 import { dragStore, hasFieldDrag, readFieldDrag, setFieldDrag } from '../lib/dnd';
 import { FolderGroups } from './FolderGroups';
@@ -310,7 +310,7 @@ function Section({ id, n, q, logs, all }: { id: string | null; n: number; q: str
       >
         <Icon name={min ? 'chevronRight' : 'chevronDown'} size={10} />
         {n > 0 && (
-          <span className="pn" style={{ background: panelColorVar(n) }}>
+          <span className="pn">
             {n}
           </span>
         )}

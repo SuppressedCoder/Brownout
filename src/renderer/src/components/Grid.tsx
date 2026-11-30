@@ -44,7 +44,7 @@ import { PathsPanel } from '../panels/PathsPanel';
 import { ComparePanel } from '../panels/ComparePanel';
 import { InfoPanel } from '../panels/InfoPanel';
 import { hasFieldDrag, readFieldDrag, dragStore, type FieldDrag } from '../lib/dnd';
-import { gridStore, linkStore, pointAtPanel, panelColorVar, shownKeys, type GridArea } from '../lib/panelLinks';
+import { gridStore, linkStore, pointAtPanel, shownKeys, type GridArea } from '../lib/panelLinks';
 import { runAction } from '../lib/actions';
 import { sessionStore } from '../state/session';
 import { useStore } from '../state/store';
@@ -173,7 +173,7 @@ function PanelTab(props: IDockviewPanelHeaderProps) {
       data-n={n || undefined}
     >
       {n > 0 && (
-        <span className="pn" style={{ background: panelColorVar(n) }}>
+        <span className="pn">
           {n}
         </span>
       )}

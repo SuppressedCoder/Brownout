@@ -69,8 +69,9 @@ code {
 .header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 10px;
   background: var(--bg2);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
@@ -93,15 +94,17 @@ code {
   align-items: center;
   flex-wrap: wrap;
 }
+/* a log: a filled pill with a square of its color (the only color on the header) */
 .log-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border: 1px solid;
+  gap: 6px;
+  height: 24px;
   border-radius: 12px;
-  padding: 1px 4px 1px 6px;
+  padding: 0 4px 0 9px;
   background: var(--bg3);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .log-chip.hidden-log {
   opacity: 0.45;
@@ -111,18 +114,19 @@ code {
 }
 /* the full name from the file ("NYROC Q12") beside the simple name ("Match 1") */
 .log-chip .chip-full {
-  margin-left: 5px;
+  margin-left: 6px;
   color: var(--fg2);
   font-size: 11px;
+  font-weight: 500;
 }
 .header.compact .log-chip .chip-full {
   display: none;
 }
 .dot {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
   border: 1px solid transparent;
   cursor: pointer;
 }
@@ -158,10 +162,10 @@ code {
   font-size: 11px;
 }
 .tool-btn {
-  background: var(--bg3);
+  background: transparent;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 7px;
+  border-radius: 6px;
+  padding: 2px 8px;
   cursor: pointer;
   font-size: 12px;
   line-height: 16px;
@@ -171,9 +175,13 @@ code {
   border-color: var(--fg2);
   background: var(--hover-bg);
 }
-.tool-btn.active {
-  background: var(--active-bg);
+/* lit = switched on: a light fill with dark text, the one strong thing a control can do */
+.tool-btn.active,
+.tool-btn.active:hover {
+  background: var(--accent);
   border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 .tool-btn.danger {
   color: var(--err);
@@ -181,10 +189,10 @@ code {
 .tool-select,
 .tool-input,
 .search {
-  background: var(--bg3);
+  background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 4px;
+  border-radius: 6px;
+  padding: 2px 6px;
   font-size: 12px;
   max-width: 220px;
 }
@@ -207,9 +215,36 @@ code {
   flex: none;
   gap: 4px;
   white-space: nowrap;
-  padding: 2px 6px;
+  height: 24px;
+  padding: 0 9px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
+}
+
+/* the view switch: one segmented control with words (Panels, Video, Power, Robot), the lit one filled */
+.view-switch {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.view-switch .tool-btn {
+  border: none;
+  border-radius: 0;
+  padding: 3px 11px;
+  color: var(--fg2);
+}
+.view-switch .tool-btn + .tool-btn {
+  border-left: 1px solid var(--line);
+}
+.view-switch .tool-btn.active {
+  color: var(--on-accent);
+}
+.view-switch .tool-btn .icon {
+  display: none;
+}
+.header.compact .view-switch .hdr-text {
+  display: inline;
 }
 
 /* Panels */
@@ -375,8 +410,8 @@ code {
 .rs-tab {
   background: none;
   border: none;
-  border-radius: 3px;
-  padding: 3px 8px;
+  border-radius: 6px;
+  padding: 3px 10px;
   color: var(--fg2);
   font-size: 12px;
   cursor: pointer;
@@ -384,9 +419,11 @@ code {
 .rs-tab:hover {
   background: var(--hover-bg);
 }
+/* the tab you are on: lit the same way as the header's view switch */
 .rs-tab.active {
-  background: var(--active-bg);
-  color: var(--strong);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 .rs-body {
   flex: 1;
@@ -595,12 +632,12 @@ code {
 .clickable {
   cursor: pointer;
 }
+/* section headings: sentence case, one step up from body text (no tracked capitals) */
 h4 {
-  margin: 10px 8px 4px;
-  font-size: 12px;
-  color: var(--fg2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  margin: 12px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--strong);
 }
 
 /* Tables */
@@ -1326,11 +1363,10 @@ h4 {
   margin: 4px 2px;
 }
 .menu-heading {
-  padding: 6px 8px 2px;
+  padding: 8px 8px 2px;
   color: var(--fg2);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 600;
 }
 .menu-empty {
   padding: 4px 8px 6px 34px;
@@ -1520,11 +1556,10 @@ h4 {
   padding: 4px 18px 16px;
 }
 .settings-page h3 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--fg2);
-  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--strong);
+  margin: 18px 0 6px;
 }
 .setting-row {
   display: flex;
@@ -1814,6 +1849,10 @@ h4 {
 }
 .tool-btn.icon-only {
   padding: 3px 5px;
+}
+.tree-row .count {
+  margin-left: auto;
+  padding-left: 8px;
 }
 .btn {
   display: inline-flex;
@@ -3236,22 +3275,23 @@ h4 {
   font-family: var(--mono);
 }
 
-/* panel numbers: a square in the panel's color (lib/panelLinks.ts) */
+/* panel numbers: an outlined square; the number names the panel, hues are kept for logs */
 .pn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  min-width: 15px;
-  height: 15px;
+  min-width: 16px;
+  height: 16px;
   padding: 0 3px;
-  border-radius: 3px;
-  color: var(--on-panel);
+  border-radius: 4px;
+  border: 1px solid var(--fg2);
+  color: var(--fg2);
   font: 600 10px/1 var(--font);
 }
 .pn.small {
-  min-width: 13px;
-  height: 13px;
+  min-width: 14px;
+  height: 14px;
   font-size: 9px;
 }
 .row-pns {

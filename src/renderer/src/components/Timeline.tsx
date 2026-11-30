@@ -798,11 +798,13 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     if (row.y > height) break;
     ctx.fillStyle = pal.rowBg;
     ctx.fillRect(x0, row.y, x1 - x0, row.h - 1);
+    // a log's lane: its name in its color, semibold, with a short bar of that color by the lane
     ctx.fillStyle = row.log ? row.log.color : pal.fg2;
-    ctx.font = '10px "Inter Variable", sans-serif';
+    ctx.font = `${row.log ? '600 ' : ''}10px "Inter Variable", sans-serif`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(row.label.slice(0, 18), x0 - 6, row.y + Math.min(row.h, LANE_H) / 2);
+    ctx.fillText(row.label.slice(0, 18), x0 - (row.log ? 9 : 6), row.y + Math.min(row.h, LANE_H) / 2);
+    if (row.log && row.kind === 'mode') ctx.fillRect(x0 - 5, row.y + 1, 3, Math.min(row.h, LANE_H) - 3);
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, row.y, x1 - x0, row.h);
