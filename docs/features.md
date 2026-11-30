@@ -460,7 +460,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
   - an empty video panel lists the same matches as buttons;
   - names like `Q120`, `Practice 12` or `IMG_0012` are never matched, so rename phone clips to something like `Q12.mp4`.
 
-**Syncing: the sync view** (opens after choosing a video, or Sync menu, "Open the sync view"):
+**Syncing: the sync view** (opens after choosing a video, or click **Sync** in the video panel; it reads **Synced**, lit, once the video is synced). All the video controls for syncing live here; the panel itself has none:
 
 - **Video controls of its own:** Play at 0.25x, 0.5x or 1x (Space); Left/Right one frame; Shift+Left/Right one second; comma and period five seconds; a box to type a video time; sound on or off (the start horn and the teleop bell help).
 - **Zoom in on the picture** (to read a robot's bumpers or the field lights): the wheel on the video zooms around the pointer, drag to move it, **Fit** or a double-click for the whole picture.
@@ -480,11 +480,12 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
 
   Play the video and a white line on the log strip moves with it; robot speed should rise when the robot starts moving. **Apply** (Enter) saves; Esc cancels.
 - **A video that drifts** (its clock runs slow or fast, so the sync slips as the match goes on): pair a **second moment** late in the match (teleop end). The view says how far off the clock is ("runs 1.5% slow"), and Brownout plays the video faster or slower to match. Pairs that disagree by more than about 20% are refused as a mistake. "Clear pairs" starts over.
+- **Remove sync** (in the sync view, once a video is synced) forgets the sync and keeps the video.
 - Inside the sync view nothing moves the shared time until Apply, and the app's own shortcuts are paused.
 
 **After syncing**, the video follows the timeline, including the playback speed:
 
-- the frame buttons nudge the sync by one frame; the Sync menu also has quick "this frame is auto start, teleop start, the cursor" and "remove the sync";
+- to fine-tune or change the sync, click **Synced** to open the sync view again: it starts from the saved pairs;
 - dragging the timeline keeps the picture moving. With phone video (few keyframes) it updates several times a second rather than every frame;
 - the panel says when the video starts after, or ended before, the current moment.
 

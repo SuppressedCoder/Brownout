@@ -2,7 +2,6 @@
  * A match video next to the log. Pick a local file, then sync it by hand,
  * best in the sync view (components/VideoSync.tsx): find a moment you
  * recognize (the robot's first move, the horn) and say what that frame is.
- * The quick menu does the same for auto start, teleop start or the cursor.
  * From then on the video follows the timeline, including playback speed and
  * scrubbing. One video per log; the file and the sync are remembered for
  * that log.
@@ -18,19 +17,14 @@ import { panelStore, updatePanel, type VideoSettings } from '../state/panels';
 import { sessionStore, type LogEntry } from '../state/session';
 import { timeStore } from '../state/time';
 import { useStore } from '../state/store';
-import { videoStore, setVideo, setVideoUrl, setVideoSync, removeVideo, videoTimeAt, speedNote } from '../state/videos';
+import { videoStore, setVideo, setVideoUrl, removeVideo, videoTimeAt, speedNote } from '../state/videos';
 import { toast, uiStore } from '../state/ui';
 import { chaseSeek, seekTarget } from '../lib/videoSeek';
 import { findVideosFor, useVideoFor } from '../lib/videoOffer';
 import { logMatchKey, type VideoCandidate } from '@core/videoMatch';
 import { formatTime } from '@core/alignment';
 import { Toolbar, ToolButton, ToolSelect, ToolGroup, ToolSpacer } from '../components/Toolbar';
-import { MenuButton, MenuItem, MenuSeparator } from '../components/Menu';
-import { Caret } from '../components/Icon';
 import { useZoomPan, zoomTransform, isZoomed } from '../lib/zoomPan';
-
-/** One frame at 30 fps: the step used by the frame buttons. */
-const FRAME = 1 / 30;
 
 const clock = (s: number) => {
   const m = Math.floor(Math.abs(s) / 60);
@@ -51,7 +45,6 @@ export function VideoPanel({ id }: { id: string }) {
   const [duration, setDuration] = useState(0);
   const [videoT, setVideoT] = useState(0);
   const [note, setNote] = useState('');
-  const [videoPlaying, setVideoPlaying] = useState(false);
   const synced = !!entry && entry.logMinusVideo !== null;
   const frameRef = useRef<HTMLDivElement>(null);
   useZoomPan(
@@ -143,36 +136,6 @@ export function VideoPanel({ id }: { id: string }) {
     }
   };
   const openSync = () => log && uiStore.set({ videoSyncFor: log.id });
-  /** Move the unsynced video (pauses it). The readout follows at once, so a dragged slider never jumps back. */
-  const seek = (t: number) => {
-    const v = videoRef.current;
-    if (!v) return;
-    v.pause();
-    chaseSeek(v, t);
-    setVideoT(seekTarget(v));
-  };
-  const togglePlay = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    if (v.paused) void v.play().catch(() => undefined);
-    else v.pause();
-  };
-  const syncTo = (raw: number | undefined, what: string) => {
-    const v = videoRef.current;
-    if (!v || !log) return;
-    if (raw === undefined) {
-      toast(`This log has no ${what}.`, 'error');
-      return;
-    }
-    // one moment: keep the video's speed correction, if it has one
-    setVideoSync(log.fileName, raw - v.currentTime / (entry?.rate ?? 1));
-    toast(`Synced: video ${clock(v.currentTime)} is ${what}. The video now follows the timeline.`);
-  };
-  const nudge = (frames: number) => {
-    if (log && entry && entry.logMinusVideo !== null) setVideoSync(log.fileName, entry.logMinusVideo - (frames * FRAME) / (entry.rate ?? 1));
-  };
-  const cursor = useStore(timeStore, (s) => s.cursor !== null);
-
   return (
     <div className="panel video-panel">
       <Toolbar>
@@ -180,81 +143,18 @@ export function VideoPanel({ id }: { id: string }) {
           {entry ? 'Change video' : 'Choose video'}
         </ToolButton>
         {url && (
-          <MenuButton
-            label={
-              <>
-                {synced ? 'Synced' : 'Sync'} <Caret />
-              </>
+          <ToolButton
+            active={synced}
+            onClick={openSync}
+            title={
+              synced
+                ? 'Synced. Open the sync view to change the sync or remove it.'
+                : 'Line the video up with the log: opens the sync view, with frame-by-frame controls next to this log\'s auto and teleop markers'
             }
-            className={synced ? 'active' : ''}
-            title="Line the video up with the log: scrub the video to a moment you recognize, then say what that frame is"
             testId="video-sync"
           >
-            {(close) => (
-              <>
-                <MenuItem
-                  label="Open the sync view"
-                  description="A large video with frame-by-frame controls next to this log's auto and teleop markers"
-                  onClick={() => (close(), openSync())}
-                />
-                <MenuSeparator />
-                <MenuItem
-                  label="This frame is auto start"
-                  description="The moment autonomous was enabled"
-                  onClick={() => (close(), syncTo(log?.robotState.autoStart ?? log?.robotState.firstEnable, 'auto start'))}
-                />
-                <MenuItem label="This frame is teleop start" onClick={() => (close(), syncTo(log?.robotState.teleopStart, 'teleop start'))} />
-                <MenuItem
-                  label="This frame is the cursor"
-                  description={cursor ? 'Where the cursor is on the timeline now' : 'Set the cursor on the timeline first'}
-                  disabled={!cursor}
-                  onClick={() => (close(), syncTo(log && timeStore.get().cursor !== null ? timeStore.get().cursor! - log.offset : undefined, 'the cursor'))}
-                />
-                {synced && (
-                  <>
-                    <MenuSeparator />
-                    <MenuItem
-                      label="Remove the sync"
-                      description="Scrub the video freely again"
-                      onClick={() => (close(), log && setVideoSync(log.fileName, null))}
-                    />
-                  </>
-                )}
-              </>
-            )}
-          </MenuButton>
-        )}
-        {url && !synced && (
-          <ToolButton
-            icon={videoPlaying ? 'pause' : 'play'}
-            text={videoPlaying ? 'Pause the video' : 'Play the video'}
-            onClick={togglePlay}
-            active={videoPlaying}
-            title="Play the video on its own, to find a moment you recognize"
-            testId="video-play"
-          />
-        )}
-        {url && !synced && (
-          <ToolButton
-            icon="frameBack"
-            text="Back one frame"
-            onClick={() => videoRef.current && seek(seekTarget(videoRef.current) - FRAME)}
-            title="Video back one frame (1/30 s)"
-          />
-        )}
-        {url && !synced && (
-          <ToolButton
-            icon="frameForward"
-            text="Forward one frame"
-            onClick={() => videoRef.current && seek(seekTarget(videoRef.current) + FRAME)}
-            title="Video forward one frame (1/30 s)"
-          />
-        )}
-        {url && synced && (
-          <ToolButton icon="frameBack" text="Video one frame earlier" onClick={() => nudge(-1)} title="Fine-tune the sync: show the video one frame earlier" />
-        )}
-        {url && synced && (
-          <ToolButton icon="frameForward" text="Video one frame later" onClick={() => nudge(1)} title="Fine-tune the sync: show the video one frame later" />
+            {synced ? 'Synced' : 'Sync'}
+          </ToolButton>
         )}
         {url && (
           <ToolButton
@@ -322,8 +222,6 @@ export function VideoPanel({ id }: { id: string }) {
               onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
               onTimeUpdate={(e) => setVideoT(seekTarget(e.currentTarget))}
               onSeeked={(e) => setVideoT(seekTarget(e.currentTarget))}
-              onPlay={() => setVideoPlaying(true)}
-              onPause={() => setVideoPlaying(false)}
               onError={() =>
                 toast(`This video cannot be played here (${entry.name}). MP4 with H.264 and WebM work; HEVC clips need converting.`, 'error', undefined, 9000)
               }
@@ -341,20 +239,9 @@ export function VideoPanel({ id }: { id: string }) {
                 {entry.rate ? ` · the video's clock runs ${speedNote(entry.rate)}, corrected` : ''}
               </span>
             ) : (
-              <>
-                <input
-                  className="video-scrub"
-                  type="range"
-                  min={0}
-                  max={duration || 0}
-                  step={0.01}
-                  value={videoT}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  title="Scrub the video to a moment you recognize, then use Sync"
-                  data-testid="video-scrub"
-                />
-                <span className="hint">not synced yet</span>
-              </>
+              <span className="hint" data-testid="video-unsynced">
+                Not synced yet. Press Sync to line the video up with the log.
+              </span>
             )}
           </div>
         </div>

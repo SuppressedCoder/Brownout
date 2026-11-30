@@ -1973,14 +1973,29 @@ async function main() {
   );
 
   const vt = () => page.evaluate(`document.querySelector('[data-testid=video]').currentTime`) as Promise<number>;
-  await page.locator('[data-testid=video-scrub]').fill('2');
-  await page.waitForTimeout(400);
-  check('the scrub bar moves the video while it is not synced', Math.abs((await vt()) - 2) < 0.05, String(await vt()));
-  await page.evaluate(`window.__brownout.timeStore.set({ cursor: 44, playing: false })`);
+  check(
+    'the unsynced panel has no video controls of its own: frame steps live in the sync view',
+    (await page.locator('.video-panel [data-testid=video-scrub], .video-panel [data-testid=video-play]').count()) === 0 &&
+      (await page.locator('.video-panel .toolbar [title*="one frame"]').count()) === 0 &&
+      (await page.locator('[data-testid=video-unsynced]').count()) === 1,
+  );
+  // one click on Sync opens the sync view (no menu); pair auto start with video 0:02
   await page.locator('[data-testid=video-sync]').click();
-  check('the Sync menu is fully visible', (await menuState(page)) === 'ok', await menuState(page));
-  await page.locator('.menu .menu-item', { hasText: 'This frame is the cursor' }).click();
+  await page.waitForSelector('[data-testid=video-sync-view]');
+  check('one click on Sync opens the sync view', (await page.locator('.menu').count()) === 0);
+  await page.waitForTimeout(400);
+  await page.locator('[data-testid=video-sync-marker-auto]').click();
+  await page.locator('[data-testid=video-sync-goto]').fill('2');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await page.locator('[data-testid=video-sync-pair]').click();
+  await page.locator('[data-testid=video-sync-apply]').click();
   await page.waitForSelector('[data-testid=video-synced]');
+  check(
+    'the synced panel shows Synced lit, and still no frame buttons',
+    (await page.locator('[data-testid=video-sync].active').innerText()).trim() === 'Synced' &&
+      (await page.locator('.video-panel .toolbar [title*="one frame"]').count()) === 0,
+  );
   {
     // the panel's picture zooms around the pointer, drags, and double-click fits
     const vid = await state<string>(page, 'Object.entries(s.panelStore.get().panels).find(([, p]) => p.type === "video")[0]');
@@ -2022,21 +2037,18 @@ async function main() {
       JSON.stringify(fit),
     );
   }
-  const sync = await state<{ lmv: number; offset: number }>(
+  const sync = await state<{ lmv: number; offset: number; auto: number }>(
     page,
-    `(() => { const l = s.sessionStore.get().logs[0]; return { lmv: s.videoStore.get().byLog[l.fileName].logMinusVideo, offset: l.offset }; })()`,
+    `(() => { const l = s.sessionStore.get().logs[0]; return { lmv: s.videoStore.get().byLog[l.fileName].logMinusVideo, offset: l.offset, auto: l.robotState.autoStart }; })()`,
   );
-  check('syncing stores the log-to-video offset', Math.abs(sync.lmv - (44 - sync.offset - 2)) < 0.05, JSON.stringify(sync));
-  await page.evaluate(`window.__brownout.timeStore.set({ cursor: 47.5 })`);
+  check('syncing stores the log-to-video offset', Math.abs(sync.lmv - (sync.auto - 2)) < 0.05, JSON.stringify(sync));
+  await page.evaluate(`window.__brownout.timeStore.set({ cursor: ${sync.auto + sync.offset + 3.5} })`);
   await page.waitForTimeout(500);
   check('moving the timeline cursor seeks the video', Math.abs((await vt()) - 5.5) < 0.06, String(await vt()));
-  await page.locator('.video-panel [title*="one frame later"]').click();
-  const nudged = await state<number>(page, `s.videoStore.get().byLog[s.sessionStore.get().logs[0].fileName].logMinusVideo`);
-  check('the frame buttons fine-tune the sync by one frame', Math.abs(sync.lmv - nudged - 1 / 30) < 1e-6, String(sync.lmv - nudged));
   await page.evaluate(`window.__brownout.timeStore.set({ cursor: 300 })`);
   await page.waitForTimeout(300);
   check('past the end of the video it says so', (await page.locator('.video-note').innerText()).includes('The video ended'));
-  await page.evaluate(`window.__brownout.timeStore.set({ cursor: 46 })`);
+  await page.evaluate(`window.__brownout.timeStore.set({ cursor: ${sync.auto + sync.offset + 2} })`);
   await page.waitForTimeout(300);
   await page.keyboard.press('Space');
   await page.waitForTimeout(1600);
@@ -2049,9 +2061,8 @@ async function main() {
   check('...and pauses with it', (await page.evaluate(`document.querySelector('[data-testid=video]').paused`)) === true);
   await page.screenshot({ path: resolve(outDir, 'ui-video.png') });
 
-  // reopen the sync view from the menu: it starts from the saved sync; re-pair auto start with 0:01 and apply
+  // reopen the sync view with Sync: it starts from the saved sync; re-pair auto start with 0:01 and apply
   await page.locator('[data-testid=video-sync]').click();
-  await page.locator('.menu .menu-item', { hasText: 'Open the sync view' }).click();
   await page.waitForSelector('[data-testid=video-sync-view]');
   await page.waitForTimeout(500);
   check('the sync view starts from the saved sync', (await page.locator('[data-testid=video-sync-status]').innerText()).includes('Paired'));
@@ -2075,7 +2086,6 @@ async function main() {
   console.log('Two-moment sync (a video whose clock runs slow)');
   {
     await page.locator('[data-testid=video-sync]').click();
-    await page.locator('.menu .menu-item', { hasText: 'Open the sync view' }).click();
     await page.waitForSelector('[data-testid=video-sync-view]');
     await page.waitForTimeout(400);
     const rs = await state<{ auto: number; teleop: number; offset: number }>(
@@ -2110,6 +2120,29 @@ async function main() {
     const pr = (await page.evaluate(`document.querySelector('[data-testid=video]').playbackRate`)) as number;
     await page.keyboard.press('Space');
     check('...and plays the video at the corrected speed', Math.abs(pr - 0.98) < 0.002, String(pr));
+  }
+  {
+    // Remove sync lives in the sync view; then sync again so the next session finds it
+    await page.locator('[data-testid=video-sync]').click();
+    await page.waitForSelector('[data-testid=video-sync-view]');
+    await page.locator('[data-testid=video-sync-remove]').click();
+    await page.waitForTimeout(200);
+    check(
+      'Remove sync in the sync view forgets the sync and keeps the video',
+      (await state<number | null>(page, `s.videoStore.get().byLog[s.sessionStore.get().logs[0].fileName].logMinusVideo`)) === null &&
+        (await page.locator('[data-testid=video-unsynced]').count()) === 1 &&
+        (await page.locator('[data-testid=video-sync]:not(.active)').innerText()).trim() === 'Sync',
+    );
+    await page.locator('[data-testid=video-sync]').click();
+    await page.waitForSelector('[data-testid=video-sync-view]');
+    await page.waitForTimeout(400);
+    await page.locator('[data-testid=video-sync-marker-auto]').click();
+    await page.locator('[data-testid=video-sync-goto]').fill('1');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await page.locator('[data-testid=video-sync-pair]').click();
+    await page.locator('[data-testid=video-sync-apply]').click();
+    await page.waitForSelector('[data-testid=video-synced]');
   }
 
   console.log('Video offering');

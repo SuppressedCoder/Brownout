@@ -366,6 +366,20 @@ function VideoSync({ log }: { log: LogEntry }) {
             {entry?.name ?? 'No video'} with <b style={{ color: log.color }}>{log.name}</b>
           </span>
           <span className="toolbar-spacer" />
+          {entry && entry.logMinusVideo !== null && (
+            <button
+              className="btn"
+              onClick={() => {
+                setVideoSync(log.fileName, null);
+                toast('Sync removed. Pair a moment again whenever you like.');
+                close();
+              }}
+              title="Forget the saved sync. The video stays; sync it again here."
+              data-testid="video-sync-remove"
+            >
+              Remove sync
+            </button>
+          )}
           <button className="btn" onClick={close} data-testid="video-sync-cancel">
             Cancel
           </button>
