@@ -105,6 +105,7 @@ export function Header() {
             <span className="chip-name" onClick={() => makePrimary(l.id)} title="Click to make this the primary log">
               {i === 0 && <Icon name="starFilled" size={10} className="primary-star" />}
               {l.name}
+              {l.fullName && <span className="chip-full">{l.fullName}</span>}
             </span>
             <button className="chip-btn" onClick={() => removeLog(l.id)} title="Close this log" aria-label={`Close ${l.name}`}>
               <Icon name="close" size={10} />

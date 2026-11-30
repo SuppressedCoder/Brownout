@@ -55,7 +55,8 @@ export async function reportInput(log: LogEntry): Promise<ReportInput> {
     if (s && s.kind === 'number') voltage = thin(s.t, s.v as Float64Array);
   }
   return {
-    name: log.name,
+    // the report stands on its own, so it uses the log's full name ("NYROC Q12"), not "Match 1"
+    name: log.fullName,
     fileName: log.fileName,
     matchInfo: log.matchInfo,
     robotState: log.robotState,
@@ -101,7 +102,7 @@ export async function exportMatchReport(logId?: string): Promise<void> {
   try {
     const input = await reportInput(log);
     const html = reportHtml(input);
-    const base = `${matchTitle(log.matchInfo, log.name)} report`
+    const base = `${matchTitle(log.matchInfo, log.fullName)} report`
       .replace(/[^\w .-]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();

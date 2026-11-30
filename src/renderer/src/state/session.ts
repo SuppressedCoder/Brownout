@@ -10,7 +10,6 @@ import { computeOffset, type AlignMode } from '@core/alignment';
 import { SEASONS, type AprilTag, type SeasonPreset } from '@core/field';
 import type { Role } from '@core/roles';
 import { shortName } from '../lib/format';
-import { logMatchKey, matchLabel } from '@core/videoMatch';
 import { timeStore, fitView, reclampView, timeBounds } from './time';
 import { settingsStore } from './settings';
 import type { LoadStage } from '../worker/protocol';
@@ -20,8 +19,13 @@ import { profileStore, profileById, chooseProfile, updateProfile } from './profi
 import { DEFAULT_THRESHOLDS } from '@core/analyzers/power';
 
 export interface LogEntry extends LogSummary {
-  /** Original file name (name holds the short display name, e.g. "NYROC Q12"). */
+  /** Original file name. */
   fileName: string;
+  /**
+   * The log's full short name from its file, e.g. "NYROC Q12". `name` is the simple name the app
+   * calls it by everywhere else: "Match 1", "Match 2"... in the order the logs were opened.
+   */
+  fullName: string;
   /** Index into the settings' log colors; `color` is derived from it. */
   colorIndex: number;
   color: string;
@@ -218,7 +222,8 @@ export async function openSources(sources: LogSource[], onError?: (name: string,
         const entry: LogEntry = {
           ...summary,
           fileName: summary.name,
-          name: uniqueName(logName(summary), st.logs),
+          fullName: uniqueFullName(shortName(summary.name), st.logs),
+          name: `Match ${freeMatchNumber(st.logs, colorIndex + 1)}`,
           colorIndex,
           color: settingsStore.get().logColors[colorIndex],
           offset: 0,
@@ -239,16 +244,22 @@ export async function openSources(sources: LogSource[], onError?: (name: string,
   return failed;
 }
 
-/** "Match 12" when the log names its match (FMS data or the file name), else a short file name. */
-function logName(summary: { name: string; matchInfo: { matchType?: string; matchNumber?: number; eventName?: string } }): string {
-  const key = logMatchKey(summary.matchInfo, summary.name);
-  return key ? matchLabel(key) : shortName(summary.name);
+/**
+ * The number in a log's simple name ("Match 2"): the one that goes with its color when free (so a log
+ * closed and reopened keeps it), else the lowest one no open log uses. Numbers stay put while logs are open.
+ */
+function freeMatchNumber(logs: LogEntry[], preferred: number): number {
+  const used = (n: number) => logs.some((l) => l.name === `Match ${n}`);
+  if (!used(preferred)) return preferred;
+  let n = 1;
+  while (used(n)) n++;
+  return n;
 }
 
-function uniqueName(base: string, logs: LogEntry[]): string {
-  if (!logs.some((l) => l.name === base)) return base;
+function uniqueFullName(base: string, logs: LogEntry[]): string {
+  if (!logs.some((l) => l.fullName === base)) return base;
   let i = 2;
-  while (logs.some((l) => l.name === `${base} (${i})`)) i++;
+  while (logs.some((l) => l.fullName === `${base} (${i})`)) i++;
   return `${base} (${i})`;
 }
 
@@ -341,6 +352,7 @@ async function reanalyzeProfile(profileId: string): Promise<void> {
                 ...x,
                 ...summary,
                 name: x.name,
+                fullName: x.fullName,
                 roleOverrides: profile.roleOverrides,
                 subsystems: undefined,
                 events: keepCameraFindings(summary.events, x.events),

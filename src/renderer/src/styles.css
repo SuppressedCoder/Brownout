@@ -109,6 +109,15 @@ code {
 .log-chip .chip-name {
   cursor: pointer;
 }
+/* the full name from the file ("NYROC Q12") beside the simple name ("Match 1") */
+.log-chip .chip-full {
+  margin-left: 5px;
+  color: var(--fg2);
+  font-size: 11px;
+}
+.header.compact .log-chip .chip-full {
+  display: none;
+}
 .dot {
   display: inline-block;
   width: 9px;

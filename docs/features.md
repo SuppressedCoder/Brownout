@@ -13,7 +13,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 ## 1. Getting logs in
 
 - **Open logs:** File, Open logs (Ctrl+O), or drag `.wpilog` files onto the window from anywhere. Several at once is normal: comparing matches is what Brownout is for.
-- **Demo logs:** Settings, Demo logs loads three made-up 2026 matches (Match 12, 18 and 23 at NYROC) with their own robot profile. Q18 has a brownout and a camera dropout; Q12 has a bad camera reading and the position snap that follows it. Good for trying everything below.
+- **Demo logs:** Settings, Demo logs loads three made-up 2026 matches (NYROC Q12, Q18, Q23) with their own robot profile. Q18 has a brownout and a camera dropout; Q12 has a bad camera reading and the position snap that follows it. Good for trying everything below.
 - **Last session:** the logs you had open come back on the next launch (Settings, General, "Reopen the last session's logs" turns it off).
 - **Command line** (desktop and dev builds): `--open <file.wpilog>` (repeatable), `--demo`, `--preset <id>` (`quick`, `power`, `autos`, `compare`, `code`, `replay`), `--screenshot <png>`.
 - **Browser build** (`npm run web`): the same interface in a browser, opening files you drop or pick. It cannot reopen files by path (no session restore) and does not offer match videos.
@@ -57,7 +57,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 
 ### 2.3 Compare matches side by side
 
-1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each is named by its match ("Match 12", "Playoff 4", "Practice 2") and gets its own color, shown on its chip in the header. Log colors are never used for anything else, so a color on screen always means a log.
+1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each gets a simple name, **Match 1, Match 2, Match 3** in the order you opened them, which the panels, tables and timeline use; its chip in the header also shows its full name from the file ("NYROC Q12"), and the match report uses the full name. Each also gets its own color, shown on its chip. Log colors are never used for anything else, so a color on screen always means a log.
 2. **Line them up:** **Align** in the header, **Auto start** (the default) puts t = 0 at the start of auto in every log. To fix a small offset by eye, **Alt-drag that log's lane** on the timeline.
 3. **Pick the layout:** Preset, **Compare Matches** gives:
    - **Compare matches table:** one row per log: event, match, alliance, auto routine, code version, time enabled, minimum and average voltage, brownouts, peak current, energy, battery resistance, loop overruns, errors, position vs vision findings, path errors. Click a value to go to that moment. The **Spread** row at the bottom (highest minus lowest) is the one to read first, and a value past a limit (a minimum below the brownout threshold, any brownout or error) is red. **+ Field** (under its tab) adds min, mean and max columns for any number, over enabled, auto, teleop or the whole log;
@@ -124,6 +124,7 @@ From left to right:
 - **Undo and redo** (Ctrl+Z, Ctrl+Shift+Z, or the Edit menu): take back what you changed: panels added, removed, moved or set up, timeline tracks, logs opened or closed (a closed log opens again from its file), offsets, colors, hidden logs, the alignment mode, bookmarks and robot profiles. Moving around in time (cursor, zoom, playback) is not undone. Each step is one change you made; a toast says what was undone. In a text box, Ctrl+Z undoes your typing instead.
 - **Log chips**, one per open log, in its color:
   - **click the colored dot** to hide or show that log everywhere;
+  - the chip shows the simple name (Match 1) and the full name from the file (NYROC Q12; hidden in compact view);
   - **click the name** to make it the *primary* log (the alignment reference, and the log whose modes shade the graphs). The primary log has a star;
   - **the close button** closes it;
   - **hover** for the file name, size and alignment offset.
