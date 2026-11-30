@@ -17,10 +17,9 @@ import { profileStore, profileById, type Layer } from '../state/profiles';
 import { camerasFor, tagsSeenTracksOn, setTagsSeenTracks } from '../lib/vision';
 import { drawLayers } from '../lib/robotDraw';
 import { uiStore } from '../state/ui';
+import { Icon } from '../components/Icon';
 import { tagIdsFromValue, tagPosesFromValue, poseFromValue, isBotposeKey } from '@core/vision';
 import { fieldPicture, pictureImage, bundledTags, hasTagVariants, fieldAssetTicker, addCustomField, removeCustomField } from '../lib/fieldAssets';
-import { MenuButton, MenuItem, MenuSeparator, MenuLabel } from '../components/Menu';
-import { Caret } from '../components/Icon';
 import { toast } from '../state/ui';
 import { timeStore, setCursor, setHover } from '../state/time';
 import { settingsStore } from '../state/settings';
@@ -33,7 +32,8 @@ import { withAlpha } from '../lib/colors';
 import { T } from '../lib/theme';
 import { fieldIndex, shortKey } from '../lib/fields';
 import { Toolbar, ToolButton, ToolSelect, ToolSpacer } from '../components/Toolbar';
-import { PanelFieldStrip } from '../components/FieldStrip';
+import { PanelFieldStrip, openPanelSheet } from '../components/FieldStrip';
+import { Toggle } from '../components/Settings';
 
 const MAX_ZOOM = 40;
 /** Zoomed out to a fifth of the fitted size at most: past the field is fine, Fit brings it back. */
@@ -53,12 +53,8 @@ interface View {
 export function FieldPanel({ id }: { id: string }) {
   const settings = useStore(panelStore, (s) => s.panels[id] as FieldSettings);
   const logs = useStore(sessionStore, (s) => s.logs.filter((l) => l.visible));
-  const normalize = useStore(sessionStore, (s) => s.normalizeAlliance);
   const seasonId = useStore(sessionStore, (s) => s.seasonId);
-  const tagVariant = useStore(sessionStore, (s) => s.tagVariant);
   const customFields = useStore(sessionStore, (s) => s.customFields);
-  const customTags = useStore(sessionStore, (s) => !!s.fieldTags);
-  const tagsTracks = useStore(sessionStore, (s) => tagsSeenTracksOn(s.timelineTracks));
   const viewRef = useRef<View | null>(null);
 
   const draw = useCallback((dc: DrawContext) => drawField(dc, id, viewRef), [id]);
@@ -66,179 +62,21 @@ export function FieldPanel({ id }: { id: string }) {
   useFieldInteraction(ref, id, viewRef);
   const zoomed = (settings.zoom ?? 1) !== 1 || !!settings.center;
   const set = (patch: Partial<FieldSettings>) => updatePanel<FieldSettings>(id, patch);
-  const hasPicture = !!fieldPicture(seasonId);
-  const showImage = settings.showImage !== false;
-  const isCustom = seasonId.startsWith('custom-');
-  // the parts of every robot shown (usually one profile)
-  const profiles = useStore(profileStore, (s) => s.profiles);
-  const partList = [...new Set(logs.map((l) => l.profileId))].flatMap((pid) => (profiles.find((p) => p.id === pid) ?? profileById(pid)).layers);
-
-  const loadPicture = async () => {
-    try {
-      const f = await window.brownout?.importField();
-      if (!f) return;
-      const meta = addCustomField(f.id, f.json, f.image, f.mime);
-      sessionStore.set((st) => ({ customFields: [...st.customFields.filter((c) => c.id !== meta.id), meta], seasonId: meta.id }));
-      toast(`Loaded the field picture “${meta.name}” (${meta.length.toFixed(2)} × ${meta.width.toFixed(2)} m).`);
-    } catch (e) {
-      toast(
-        `Could not load that field: ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : e}`,
-        'error',
-        undefined,
-        8000,
-      );
-    }
-  };
-  const removePicture = async () => {
-    await window.brownout?.removeField(seasonId);
-    removeCustomField(seasonId);
-    sessionStore.set((st) => ({ customFields: st.customFields.filter((c) => c.id !== seasonId), seasonId: '2026' }));
-  };
+  const sheetOpen = useStore(uiStore, (u) => u.panelSheetFor === id);
 
   return (
     <div className="panel field-panel">
       <PanelFieldStrip id={id} />
       <Toolbar>
-        <MenuButton
-          label={
-            <>
-              Display <Caret />
-            </>
-          }
-          title="What the field shows: picture, path, target, tags, alliance, rotation"
+        <ToolButton
+          icon="gear"
+          active={sheetOpen}
+          onClick={() => openPanelSheet(id)}
+          title="All of the field's options in one place: picture, robot, path, vision, alliance and rotation, and the fields it shows"
           testId="field-display"
         >
-          {(close) => (
-            <>
-              <MenuItem
-                label="Field picture"
-                description={hasPicture ? 'The real field drawing for this season' : 'No picture for this season'}
-                checked={showImage && hasPicture}
-                disabled={!hasPicture}
-                onClick={() => set({ showImage: !showImage })}
-              />
-              {hasPicture && showImage && (
-                <label className="menu-slider">
-                  Brightness
-                  <input
-                    type="range"
-                    min={0.15}
-                    max={1}
-                    step={0.05}
-                    value={settings.imageBrightness ?? DEFAULT_BRIGHTNESS}
-                    onChange={(e) => set({ imageBrightness: Number(e.target.value) })}
-                  />
-                </label>
-              )}
-              <MenuSeparator />
-              <MenuItem
-                label="Active path"
-                description="The path being followed (PathPlanner)"
-                checked={settings.showPath}
-                onClick={() => set({ showPath: !settings.showPath })}
-              />
-              <MenuItem
-                label="Target pose"
-                description="Where the path says the robot should be, with an error line"
-                checked={settings.showTarget}
-                onClick={() => set({ showTarget: !settings.showTarget })}
-              />
-              <MenuItem
-                label="AprilTags"
-                description="Tag positions, and lines to the tags a camera sees"
-                checked={settings.showTags}
-                onClick={() => set({ showTags: !settings.showTags })}
-              />
-              <MenuItem
-                label="Cameras"
-                description="Lines to the tags each camera sees, and a ghost robot where it thinks the robot is"
-                checked={settings.showCameras !== false}
-                onClick={() => set({ showCameras: settings.showCameras === false })}
-              />
-              <MenuItem
-                label="Tags-seen tracks on the timeline"
-                description="One row per camera: which tags it saw, and when it saw none"
-                checked={tagsTracks}
-                onClick={() => setTagsSeenTracks(!tagsTracks)}
-              />
-              <MenuItem
-                icon="gear"
-                label="Set up cameras…"
-                description="Which fields each camera logs, its color and where it is mounted"
-                onClick={() => (close(), uiStore.set({ camerasFor: logs[0]?.profileId ?? profileById(undefined).id }))}
-              />
-              <MenuItem
-                label="Robot names"
-                description="Each log's name by its robot"
-                checked={settings.showLabels !== false}
-                onClick={() => set({ showLabels: settings.showLabels === false })}
-              />
-              <MenuItem
-                label="Robot parts"
-                description={partList.length ? 'The shapes and pictures added in the robot editor' : 'No parts yet: add them with Edit the robot'}
-                checked={settings.showParts !== false && partList.length > 0}
-                disabled={!partList.length}
-                onClick={() => set({ showParts: settings.showParts === false })}
-                testId="field-show-parts"
-              />
-              {settings.showParts !== false &&
-                partList.map((l) => (
-                  <MenuItem
-                    key={l.id}
-                    label={l.name}
-                    description="Robot part"
-                    checked={!(settings.hiddenParts ?? []).includes(l.id)}
-                    onClick={() =>
-                      set({
-                        hiddenParts: (settings.hiddenParts ?? []).includes(l.id)
-                          ? (settings.hiddenParts ?? []).filter((x) => x !== l.id)
-                          : [...(settings.hiddenParts ?? []), l.id],
-                      })
-                    }
-                    testId="field-part"
-                  />
-                ))}
-              <MenuItem
-                icon="robot"
-                label="Edit the robot…"
-                description="Add shapes, pictures or SVGs to the robot, and link parts to logged angles"
-                onClick={() => (close(), uiStore.set({ robotEditorFor: logs[0]?.profileId ?? profileById(undefined).id }))}
-              />
-              {hasTagVariants(seasonId) && !customTags && (
-                <>
-                  <MenuLabel>Tag map</MenuLabel>
-                  <MenuItem label="Welded field" checked={tagVariant === 'welded'} onClick={() => sessionStore.set({ tagVariant: 'welded' })} />
-                  <MenuItem label="AndyMark field" checked={tagVariant === 'andymark'} onClick={() => sessionStore.set({ tagVariant: 'andymark' })} />
-                </>
-              )}
-              <MenuSeparator />
-              <MenuItem
-                label="Normalize alliance"
-                description="Flip red-alliance runs onto the blue side so autos overlay"
-                checked={normalize}
-                onClick={() => sessionStore.set({ normalizeAlliance: !normalize })}
-              />
-              <MenuItem
-                label="Rotate 180°"
-                description="The view from the red driver station"
-                checked={settings.rotate}
-                onClick={() => set({ rotate: !settings.rotate })}
-              />
-              {window.brownout && (
-                <>
-                  <MenuSeparator />
-                  <MenuItem
-                    icon="upload"
-                    label="Load your own field picture…"
-                    description="A WPILib / PathWeaver field JSON next to its image"
-                    onClick={() => (close(), void loadPicture())}
-                  />
-                  {isCustom && <MenuItem icon="trash" label="Remove this field picture" onClick={() => void removePicture()} />}
-                </>
-              )}
-            </>
-          )}
-        </MenuButton>
+          Display
+        </ToolButton>
         <ToolButton
           disabled={!zoomed}
           onClick={() => set({ zoom: 1, center: undefined })}
@@ -280,6 +118,228 @@ export function FieldPanel({ id }: { id: string }) {
     </div>
   );
 }
+
+/**
+ * The 2D field's options, shown in its options sheet (components/PanelSheet.tsx)
+ * in groups: the field, the robot, the path, vision, and the view.
+ */
+export function FieldDisplayOptions({ id }: { id: string }) {
+  const settings = useStore(panelStore, (s) => s.panels[id] as FieldSettings | undefined);
+  const logs = useStore(sessionStore, (s) => s.logs);
+  const normalize = useStore(sessionStore, (s) => s.normalizeAlliance);
+  const seasonId = useStore(sessionStore, (s) => s.seasonId);
+  const tagVariant = useStore(sessionStore, (s) => s.tagVariant);
+  const customFields = useStore(sessionStore, (s) => s.customFields);
+  const customTags = useStore(sessionStore, (s) => !!s.fieldTags);
+  const tagsTracks = useStore(sessionStore, (s) => tagsSeenTracksOn(s.timelineTracks));
+  const profiles = useStore(profileStore, (s) => s.profiles);
+  if (!settings) return null;
+  const set = (patch: Partial<FieldSettings>) => updatePanel<FieldSettings>(id, patch);
+  const hasPicture = !!fieldPicture(seasonId);
+  const showImage = settings.showImage !== false;
+  const isCustom = seasonId.startsWith('custom-');
+  const shown = logs.filter((l) => l.visible);
+  // the parts of every robot shown (usually one profile)
+  const partList = [...new Set(shown.map((l) => l.profileId))].flatMap((pid) => (profiles.find((p) => p.id === pid) ?? profileById(pid)).layers);
+  const profileId = shown[0]?.profileId ?? profileById(undefined).id;
+  const hiddenParts = settings.hiddenParts ?? [];
+
+  const loadPicture = async () => {
+    try {
+      const f = await window.brownout?.importField();
+      if (!f) return;
+      const meta = addCustomField(f.id, f.json, f.image, f.mime);
+      sessionStore.set((st) => ({ customFields: [...st.customFields.filter((c) => c.id !== meta.id), meta], seasonId: meta.id }));
+      toast(`Loaded the field picture “${meta.name}” (${meta.length.toFixed(2)} × ${meta.width.toFixed(2)} m).`);
+    } catch (e) {
+      toast(
+        `Could not load that field: ${e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : e}`,
+        'error',
+        undefined,
+        8000,
+      );
+    }
+  };
+  const removePicture = async () => {
+    await window.brownout?.removeField(seasonId);
+    removeCustomField(seasonId);
+    sessionStore.set((st) => ({ customFields: st.customFields.filter((c) => c.id !== seasonId), seasonId: '2026' }));
+  };
+
+  return (
+    <>
+      <section className="sheet-section" data-testid="field-opts-field">
+        <h4>Field</h4>
+        <label className="setting-row plain">
+          <span className="setting-label">Season</span>
+          <select className="tool-select" value={seasonId} onChange={(e) => sessionStore.set({ seasonId: e.target.value })}>
+            {allSeasons({ ...sessionStore.get(), customFields }).map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Toggle
+          label="Field picture"
+          help={hasPicture ? 'The real field drawing for this season' : 'No picture for this season'}
+          checked={showImage && hasPicture}
+          disabled={!hasPicture}
+          onChange={(v) => set({ showImage: v })}
+          testId="field-opt-picture"
+        />
+        {hasPicture && showImage && (
+          <label className="setting-row plain sheet-slider">
+            <span className="setting-label">Brightness</span>
+            <input
+              type="range"
+              min={0.15}
+              max={1}
+              step={0.05}
+              value={settings.imageBrightness ?? DEFAULT_BRIGHTNESS}
+              onChange={(e) => set({ imageBrightness: Number(e.target.value) })}
+            />
+          </label>
+        )}
+        {hasTagVariants(seasonId) && !customTags && (
+          <div className="setting-row plain">
+            <span className="setting-label">Tag map</span>
+            <span className="sheet-seg">
+              <button className={`tool-btn${tagVariant === 'welded' ? ' active' : ''}`} onClick={() => sessionStore.set({ tagVariant: 'welded' })}>
+                Welded
+              </button>
+              <button className={`tool-btn${tagVariant === 'andymark' ? ' active' : ''}`} onClick={() => sessionStore.set({ tagVariant: 'andymark' })}>
+                AndyMark
+              </button>
+            </span>
+          </div>
+        )}
+        {window.brownout && (
+          <div className="sheet-actions">
+            <button
+              className="btn"
+              onClick={() => void loadPicture()}
+              title="A WPILib / PathWeaver field JSON next to its image"
+              data-testid="field-load-picture"
+            >
+              <Icon name="upload" size={13} /> Load your own field picture
+            </button>
+            {isCustom && (
+              <button className="btn" onClick={() => void removePicture()}>
+                <Icon name="trash" size={13} /> Remove this picture
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+      <section className="sheet-section" data-testid="field-opts-robot">
+        <h4>Robot</h4>
+        <Toggle label="Robot names" help="Each log's name by its robot" checked={settings.showLabels !== false} onChange={(v) => set({ showLabels: v })} />
+        <Toggle
+          label="Robot parts"
+          help={partList.length ? 'The shapes and pictures added in the robot editor' : 'No parts yet: add them with Edit the robot'}
+          checked={settings.showParts !== false && partList.length > 0}
+          disabled={!partList.length}
+          onChange={(v) => set({ showParts: v })}
+          testId="field-show-parts"
+        />
+        {settings.showParts !== false && partList.length > 0 && (
+          <div className="sheet-sub">
+            {partList.map((l) => (
+              <Toggle
+                key={l.id}
+                label={l.name}
+                checked={!hiddenParts.includes(l.id)}
+                onChange={(v) => set({ hiddenParts: v ? hiddenParts.filter((x) => x !== l.id) : [...hiddenParts, l.id] })}
+                testId="field-part"
+              />
+            ))}
+          </div>
+        )}
+        <label className="setting-row plain">
+          <span className="setting-label">Trail</span>
+          <select className="tool-select" value={String(settings.trailSeconds)} onChange={(e) => set({ trailSeconds: Number(e.target.value) })}>
+            {TRAILS.map(([v, t]) => (
+              <option key={v} value={v}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="sheet-actions">
+          <button
+            className="btn"
+            onClick={() => uiStore.set({ robotEditorFor: profileId })}
+            title="Add shapes, pictures or SVGs to the robot, and link parts to logged angles"
+          >
+            <Icon name="robot" size={13} /> Edit the robot
+          </button>
+        </div>
+      </section>
+      <section className="sheet-section" data-testid="field-opts-path">
+        <h4>Path</h4>
+        <Toggle label="Active path" help="The path being followed (PathPlanner)" checked={settings.showPath} onChange={(v) => set({ showPath: v })} />
+        <Toggle
+          label="Target pose"
+          help="Where the path says the robot should be, with an error line"
+          checked={settings.showTarget}
+          onChange={(v) => set({ showTarget: v })}
+        />
+      </section>
+      <section className="sheet-section" data-testid="field-opts-vision">
+        <h4>Vision</h4>
+        <Toggle
+          label="AprilTags"
+          help="Tag positions, and lines to the tags a camera sees"
+          checked={settings.showTags}
+          onChange={(v) => set({ showTags: v })}
+        />
+        <Toggle
+          label="Cameras"
+          help="Lines to the tags each camera sees, and a ghost robot where it thinks the robot is"
+          checked={settings.showCameras !== false}
+          onChange={(v) => set({ showCameras: v })}
+          testId="field-opt-cameras"
+        />
+        <Toggle
+          label="Tags-seen tracks on the timeline"
+          help="One row per camera: which tags it saw, and when it saw none"
+          checked={tagsTracks}
+          onChange={(v) => setTagsSeenTracks(v)}
+          testId="field-opt-tag-tracks"
+        />
+        <div className="sheet-actions">
+          <button
+            className="btn"
+            onClick={() => uiStore.set({ camerasFor: profileId })}
+            title="Which fields each camera logs, its color and where it is mounted"
+            data-testid="field-setup-cameras"
+          >
+            <Icon name="gear" size={13} /> Set up cameras
+          </button>
+        </div>
+      </section>
+      <section className="sheet-section" data-testid="field-opts-view">
+        <h4>View</h4>
+        <Toggle
+          label="Normalize alliance"
+          help="Flip red-alliance runs onto the blue side so autos overlay"
+          checked={normalize}
+          onChange={(v) => sessionStore.set({ normalizeAlliance: v })}
+        />
+        <Toggle label="Rotate 180 degrees" help="The view from the red driver station" checked={settings.rotate} onChange={(v) => set({ rotate: v })} />
+      </section>
+    </>
+  );
+}
+
+const TRAILS: [string, string][] = [
+  ['0', 'No trail'],
+  ['2', '2 s'],
+  ['5', '5 s'],
+  ['15', '15 s'],
+  ['1000', 'Whole log'],
+];
 
 /** Convert a logged pose to the blue-wall drawing frame, optionally normalized to blue. */
 function posePrep(p: Pose | undefined, log: LogEntry, season: SeasonPreset, normalize: boolean): Pose | undefined {

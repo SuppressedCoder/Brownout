@@ -476,6 +476,8 @@ export function FieldList({
   panel,
   className = '',
   lead,
+  onOverflow,
+  vertical,
 }: {
   items: FieldListItem[];
   spec?: FieldSpec;
@@ -492,6 +494,10 @@ export function FieldList({
   className?: string;
   /** Chips shown first that are not part of the list (the 2D field's robot, path and cameras); they wrap with it. */
   lead?: ReactNode;
+  /** Keep the chips on one row; called with how many fields (and whether + Field) the row cuts off. */
+  onOverflow?: (hiddenFields: number, addHidden: boolean) => void;
+  /** One chip per line (the panel's options sheet): drops land above or below a chip. */
+  vertical?: boolean;
 }) {
   const linked = useStore(linkStore, (s) => (s.panel === panel ? null : s.key));
   const allLogs = useStore(sessionStore, (s) => s.logs);
@@ -503,10 +509,41 @@ export function FieldList({
   const [reason, setReason] = useState<string | null>(null);
   const [shakeAt, setShakeAt] = useState<number | null>(null);
   const addRef = useRef<HTMLSpanElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (fit === null) setOver(null);
   }, [fit]);
+  // one row: count what the row cuts off (while typing, the row shows its end, where + Field is)
+  const overflowRef = useRef(onOverflow);
+  overflowRef.current = onOverflow;
+  const lastOverflow = useRef('');
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || !overflowRef.current) return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      const right = box.right + 0.5;
+      const chips = [...el.querySelectorAll<HTMLElement>(':scope > [data-testid=fchip], :scope > [data-testid=fchip-auto]')];
+      // a chip the row cuts off is hidden whole, never shown in part
+      const hidden = chips.filter((c) => {
+        const r = c.getBoundingClientRect();
+        const cut = r.right > right || r.left < box.left - 0.5;
+        c.style.visibility = cut ? 'hidden' : '';
+        return cut;
+      }).length;
+      const addHidden = !!addRef.current && addRef.current.getBoundingClientRect().right > right;
+      const sig = `${hidden}|${addHidden}`;
+      if (sig !== lastOverflow.current) {
+        lastOverflow.current = sig;
+        overflowRef.current?.(hidden, addHidden);
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   useEffect(() => {
     if (!reason || over) return;
     const t = window.setTimeout(() => setReason(null), 3500);
@@ -523,12 +560,12 @@ export function FieldList({
   const where = (e: React.DragEvent, i: number): 'swap' | 'gap' => {
     if (!onReplace) return 'gap';
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
+    const x = vertical ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
     return x < 0.22 || x > 0.78 ? 'gap' : 'swap';
   };
   const gapIndex = (e: React.DragEvent, i: number) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    return e.clientX - r.left < r.width / 2 ? i : i + 1;
+    return (vertical ? e.clientY - r.top < r.height / 2 : e.clientX - r.left < r.width / 2) ? i : i + 1;
   };
 
   const dragOver = (e: React.DragEvent, at: number, mode: 'swap' | 'gap' | 'add') => {
@@ -569,7 +606,8 @@ export function FieldList({
 
   return (
     <div
-      className={`flist${fit === 'ok' ? ' lit' : ''} ${className}`}
+      ref={rootRef}
+      className={`flist${fit === 'ok' ? ' lit' : ''}${onOverflow ? ` one-row${typing ? ' typing-end' : ''}` : ''}${vertical ? ' column' : ''} ${className}`}
       data-testid={testId}
       onDragEnter={(e) => dragOver(e, items.length, 'add')}
       onDragOver={(e) => dragOver(e, items.length, 'add')}

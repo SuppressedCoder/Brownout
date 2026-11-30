@@ -53,7 +53,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 5. **Play** (Space) or **drag in the timeline**: the video and the robot on the field move together. If you sync the video at auto start, the robot on the field should start moving when the robot in the video does.
 6. **Moments to check:** position jumps, camera disagreements, brownouts, connection losses and restarts, in match time. Click one to jump the video and the field there.
 7. **Several logs open?** The Log menu on the video side picks which match is reviewed; the field follows it.
-8. The video panel and the field work exactly like their versions in the grid: the field's Display menu, zoom and so on.
+8. The video panel and the field work exactly like their versions in the grid: the field's Display options, zoom and so on.
 
 ### 2.3 Compare matches side by side
 
@@ -192,7 +192,7 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 - **battery strip:** quiet while the voltage is fine, amber below 10.5 V and stronger below 8.5 V, red below the brownout threshold;
 - **bookmarks:** **B** adds one at the cursor with an optional note ("got hit here"). Alt-click the "Bookmarks" label to remove them all;
 - **your tracks:** add any field from the field list (its "Add as a timeline track" button). On/off fields draw as bars, text and state fields as labeled segments, numbers as a color strip, with the value at the cursor at the right. Good for "has a game piece", the superstructure state, the selected auto. Alt-click a track's label to remove it;
-- **tags-seen tracks**, one per camera (the 2D field's Display menu).
+- **tags-seen tracks**, one per camera (the 2D field's **Display** options, Vision).
 
 **Size:** drag the timeline's top edge to any height; double-click the edge for automatic height; the height button (Ctrl+T) cycles compact, standard and expanded.
 
@@ -230,7 +230,13 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 
 - **Add panel** (header) adds any panel type. New panels open as tabs in the active group.
 - **Panel numbers:** each panel's tab starts with its number in an outlined square, counted in reading order. The field list shows the same squares next to each field the panel shows.
-- **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup. While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
+- **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup.
+- **The strip is one row.** When a panel has more fields than fit, the chips that don't fit are left out whole and the strip ends with **+N more** (or **All fields** when only + Field is cut off). Click it to open the panel's **options sheet**:
+  - it opens beside the panel and doesn't block the window, so the panel shows every change at once and you can still drag fields in from the field list;
+  - **every field on its own line**, with its full name, line, axis button and remove button; drop a field on a line to swap it, on its top or bottom edge to put it above or below, or press **+ Field** and type;
+  - the panel's own options, where it has any (the 2D field's Display options);
+  - **Esc** or the close button puts it away; click **+N more** again to close it too.
+- While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
 - **Arrange:** drag a panel's tab onto another panel's edge to split it, or onto its tabs to stack it. Drag the borders between panels to resize them.
 - **Maximize one panel:** the button at its top right (it shows on hover), **double-click its tab**, or **Ctrl+Enter**. The same again restores it. The timeline stays visible, and maximizing never marks a preset as changed.
 - **Copy a panel as a picture:** the picture button at its top right, or Ctrl+Shift+C for the active panel. **Shift-click** the button to save a PNG instead.
@@ -290,21 +296,17 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 - **For:** where the robot was: paths, autos, vision, several matches overlaid.
 - **Needs:** the robot pose as a `Pose2d`: AdvantageKit `Logger.recordOutput("Odometry/Robot", pose)`, or a pose published to NetworkTables with DataLogManager. Other positions (`Pose2d`, `Pose2d[]`, `Translation2d[]`) can be added as ghosts.
 - **Use:**
-  - **the field picture:** the real 2024 to 2026 fields, or your own from a WPILib or PathWeaver field JSON (Display menu); the season is picked in the toolbar;
+  - **the field picture:** the real 2024 to 2026 fields, or your own from a WPILib or PathWeaver field JSON (Display, Field); the season is picked in the toolbar or in Display;
   - **robots:** one per log, sized from the robot profile, bumpers in the alliance color, with a trail (the trail menu sets how long). The robot's parts from the robot editor turn with their logged angles;
   - **+ Field** under its tab adds other positions (a vision estimate, a setpoint), drawn as labeled ghosts;
   - **zoom and pan:** the wheel zooms (also out past the field), a drag pans (also off the field), double-click or **Fit** shows the whole field again. The view never zooms or recenters by itself;
-  - **Display menu:**
-    - field picture and its brightness;
-    - the active path and the target pose (PathPlanner);
-    - AprilTags (welded or AndyMark map);
-    - cameras: lines to the tags each sees, a ghost where it thinks the robot is, and a readout of its error;
-    - tags-seen timeline tracks;
-    - **robot names**;
-    - **robot parts:** hide them all, or each part by name;
-    - normalize alliance (flip red runs onto the blue side so autos overlay);
-    - rotate 180 degrees (the red driver station's view);
-    - set up cameras; edit the robot; load or remove your own field picture;
+  - **Display** opens all of the field's options in one click, in a sheet beside the panel (the field updates as you change them; Esc closes it). Grouped:
+    - **Field:** the season, the field picture and its brightness, the tag map (welded or AndyMark), load or remove your own field picture;
+    - **Robot:** robot names; **robot parts** (hide them all, or each part by name); how long the trail is; **Edit the robot**;
+    - **Path:** the active path and the target pose (PathPlanner);
+    - **Vision:** AprilTags; cameras (lines to the tags each sees, a ghost where it thinks the robot is, and a readout of its error); tags-seen timeline tracks; **Set up cameras**;
+    - **View:** normalize alliance (flip red runs onto the blue side so autos overlay); rotate 180 degrees (the red driver station's view);
+    - **Fields:** everything the field shows, one per line (see Field boxes in section 6);
   - with "Let graphs and the field move time" on, Alt-hover over a trail previews that time and Alt-click goes there.
 
 ### Swerve drive
@@ -401,7 +403,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 ```
 +-------------------------------+-------------------------------+
 |  match video                  |  2D field                     |
-|  (Choose video, Sync, Log)    |  (Display menu, zoom)         |
+|  (Choose video, Sync, Log)    |  (Display, zoom)              |
 |                               |                               |
 +-------------------------------+-------------------------------+
 |  Moments to check: 0:58.0 teleop  Camera 0 was 1.10 m from... |
@@ -526,7 +528,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - "Unassigned" is the total minus everything assigned;
   - fields that look like stator current get a warning;
 - **cameras** (camera editor): a name plus any of three field boxes (estimate, tag IDs, tag positions) and where it is mounted. "Copy the cameras found" turns the detected ones into an editable list;
-- **robot appearance** (robot editor, also from the field's Display menu):
+- **robot appearance** (robot editor, also from the field's Display options):
   - **parts:** rectangles, ellipses, pictures and SVGs (pictures up to 512 px, SVGs up to 300 kB, kept inside the profile); place them by typing or by dragging in the preview; order, opacity and color; up to 24 parts;
   - **turning with a logged angle:** link a part to a logged angle (radians, degrees or rotations, reversed, a zero offset);
   - **turn point:** choose its center, back end, front end, left side or right side, or **drag the round pivot marker**. When the pivot sits at the part's center, a plain drag moves the part and **Alt-drag** moves the pivot;

@@ -900,6 +900,9 @@ async function main() {
       await page.waitForTimeout(200);
     };
     await front(gid);
+    // the strip is one row: give the graph the whole grid so its chips fit
+    await page.locator(`[data-panel="${gid}"] [data-testid=panel-maximize]`).click();
+    await page.waitForTimeout(300);
     // pointing at the field's chip lights its row in the list
     await page.locator(`[data-panel="${gid}"] [data-testid=fchip][data-key="/Shooter/SupplyCurrentAmps"]`).hover();
     await page.waitForTimeout(100);
@@ -979,6 +982,42 @@ async function main() {
       after3.some((x) => x.key === statorKey && x.axis === 'right'),
       JSON.stringify(after3),
     );
+    // many fields: the strip stays one row, and "+N more" opens the panel's sheet with every field
+    {
+      const saved = await state<unknown[]>(page, `s.panelStore.get().panels['${gid}'].series`);
+      await page.evaluate(
+        `(() => { const s = window.__brownout; const keys = s.sessionStore.get().logs[0].fields.filter(f => f.type === 'double').slice(0, 12).map(f => f.key); s.panelStore.set(st => ({ panels: { ...st.panels, ['${gid}']: { ...st.panels['${gid}'], series: keys.map(key => ({ key, axis: 'left' })) } } })); })()`,
+      );
+      await page.waitForTimeout(300);
+      const strip = page.locator(`[data-panel="${gid}"] .field-strip`);
+      const more = strip.locator('[data-testid=strip-more]');
+      const label = (await more.count()) ? await more.innerText() : '';
+      const visible = await strip
+        .locator('[data-testid=fchip]')
+        .evaluateAll((els) => els.filter((e) => (e as unknown as { style: { visibility: string } }).style.visibility !== 'hidden').length);
+      check(
+        'a strip with more fields than fit stays one row, shows whole chips only, and says how many are left',
+        ((await strip.evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 32 &&
+          /^\+\d+ more$/.test(label) &&
+          Number(label.slice(1).split(' ')[0]) === 12 - visible,
+        `${label} | ${visible} shown`,
+      );
+      await more.click();
+      await page.waitForSelector('[data-testid=panel-sheet]');
+      const listed = await page.locator('[data-testid=panel-sheet] [data-testid=sheet-list] [data-testid=fchip]').count();
+      check('"+N more" opens the panel\'s sheet with every field on its own line', listed === 12, String(listed));
+      await page.screenshot({ path: resolve(outDir, 'ui-strip-sheet.png') });
+      await page.locator('[data-testid=panel-sheet] [data-testid=fchip]').nth(11).locator('.chip-btn[title=Remove]').click();
+      check('...where a field can be removed', (await seriesOf(gid)).length === 11);
+      await page.locator('[data-testid=panel-sheet-close]').click();
+      check('...and the close button puts it away', (await page.locator('[data-testid=panel-sheet]').count()) === 0);
+      await page.evaluate(
+        `window.__brownout.panelStore.set(st => ({ panels: { ...st.panels, ['${gid}']: { ...st.panels['${gid}'], series: ${JSON.stringify(saved)} } } }))`,
+      );
+      await page.waitForTimeout(200);
+    }
+    await page.locator(`[data-panel="${gid}"] [data-testid=panel-maximize]`).click();
+    await page.waitForTimeout(300);
     // statistics: one slot
     await page.locator('[data-testid=field-search-input]').fill('BatteryVoltage');
     await page.waitForTimeout(200);
@@ -1337,14 +1376,32 @@ async function main() {
     await page.mouse.move(5, 5);
     const withPic = await page.screenshot({ clip });
     await page.locator('[data-testid=field-display]').first().click();
-    check('the field Display menu is fully visible', (await menuState(page)) === 'ok', await menuState(page));
+    await page.waitForSelector('[data-testid=panel-sheet]');
+    {
+      const sb = (await page.locator('[data-testid=panel-sheet]').boundingBox())!;
+      const vp = (await page.evaluate('[innerWidth, innerHeight]')) as [number, number];
+      const groups = await page.locator('[data-testid=panel-sheet] .sheet-section h4').allInnerTexts();
+      check(
+        'one click on Display opens the field options in a sheet, grouped, fully on screen',
+        sb.x >= 0 &&
+          sb.y >= 0 &&
+          sb.x + sb.width <= vp[0] &&
+          sb.y + sb.height <= vp[1] &&
+          (await menuState(page)) !== 'ok' &&
+          ['Field', 'Robot', 'Path', 'Vision', 'View'].every((g) => groups.includes(g)) &&
+          groups.some((g) => g.startsWith('Fields')),
+        groups.join(', '),
+      );
+    }
+    await page.screenshot({ path: resolve(outDir, 'ui-field-sheet.png') });
+    check('the sheet offers the field picture, on by default', await page.locator('[data-testid=field-opt-picture] input').isChecked());
     check(
-      'the Display menu offers the field picture, on by default',
-      (await page.locator('.menu .menu-item', { hasText: 'Field picture' }).first().locator('.menu-icon svg').count()) === 1,
+      '...with a tag map choice for seasons that have two',
+      (await page.locator('[data-testid=panel-sheet] button', { hasText: 'AndyMark' }).count()) === 1,
     );
-    check('...with a tag map choice for seasons that have two', (await page.locator('.menu .menu-item', { hasText: 'AndyMark field' }).count()) === 1);
-    await page.locator('.menu .menu-item', { hasText: 'Field picture' }).first().click();
+    await page.locator('[data-testid=field-opt-picture]').click();
     await page.keyboard.press('Escape');
+    check('Esc puts the sheet away, even with a checkbox focused', (await page.locator('[data-testid=panel-sheet]').count()) === 0);
     await page.mouse.move(5, 5);
     await page.waitForTimeout(300);
     const withoutPic = await page.screenshot({ clip });
@@ -1374,7 +1431,7 @@ async function main() {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [p] })) as never;
   }, fieldJson);
   await page.locator('[data-testid=field-display]').first().click();
-  await page.locator('.menu .menu-item', { hasText: 'Load your own field picture' }).click();
+  await page.locator('[data-testid=field-load-picture]').click();
   await page.waitForFunction(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (globalThis as any).__brownout.sessionStore.get().customFields.length === 1;
@@ -1436,26 +1493,23 @@ async function main() {
     await page.waitForTimeout(400);
     const withCams = await page.screenshot({ clip });
     await page.locator('[data-testid=field-display]').first().click();
-    check(
-      'the Display menu lists the camera view',
-      (await page.locator('.menu .menu-item', { hasText: 'Cameras' }).first().locator('.menu-icon svg').count()) === 1,
-    );
-    await page.locator('.menu .menu-item', { hasText: 'Cameras' }).first().click();
+    check('the field options list the camera view, on', await page.locator('[data-testid=field-opt-cameras] input').isChecked());
+    await page.locator('[data-testid=field-opt-cameras]').click();
     await page.keyboard.press('Escape');
     await page.mouse.move(5, 5);
     await page.waitForTimeout(300);
     const withoutCams = await page.screenshot({ clip });
     check('camera lines, ghost estimates and the readout are drawn on the field', !withCams.equals(withoutCams));
     await page.locator('[data-testid=field-display]').first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Cameras' }).first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Tags-seen tracks' }).click();
+    await page.locator('[data-testid=field-opt-cameras]').click();
+    await page.locator('[data-testid=field-opt-tag-tracks]').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     const tracks = await state<string[]>(page, 's.sessionStore.get().timelineTracks');
     check('the tags-seen tracks go on the timeline, one per camera', tracks.filter((k) => k.endsWith('/TagsSeen')).length === 2, tracks.join(', '));
     await page.screenshot({ path: resolve(outDir, 'ui-cameras.png') });
     await page.locator('[data-testid=field-display]').first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Set up cameras' }).click();
+    await page.locator('[data-testid=field-setup-cameras]').click();
     await page.waitForSelector('[data-testid=camera-editor]');
     check('the camera editor says what it found', (await page.locator('[data-testid=camera-editor] .callout').innerText()).includes('found 2 cameras'));
     await page.locator('[data-testid=detect-cameras]').click();
@@ -1809,30 +1863,31 @@ async function main() {
     );
     await page.waitForTimeout(300);
     check('the robot’s parts are drawn on the 2D field', !withParts.equals(noParts));
-    // the Display menu hides all parts, one part, or the robot names
+    // the field options hide all parts, one part, or the robot names
     const fieldSettings = () =>
       state<{ showParts?: boolean; hiddenParts?: string[]; showLabels?: boolean }>(
         page,
         `Object.entries(s.panelStore.get().panels).find(([id, p]) => p.type === 'field' && !id.startsWith('view:'))[1]`,
       );
     await page.locator('.field-panel [data-testid=field-display]').first().click();
-    await page.locator('.menu [data-testid=field-show-parts]').click();
+    await page.locator('[data-testid=panel-sheet] [data-testid=field-show-parts]').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     await page.mouse.move(5, 5);
     const hiddenAll = await page.screenshot({ clip });
     check(
-      'the Display menu can hide the robot’s parts',
+      'the field options can hide the robot’s parts',
       (await fieldSettings()).showParts === false && !hiddenAll.equals(withParts) && hiddenAll.equals(noParts),
     );
     await page.locator('.field-panel [data-testid=field-display]').first().click();
-    await page.locator('.menu [data-testid=field-show-parts]').click();
-    await page.locator('.menu [data-testid=field-part]').first().click();
+    const sheet = page.locator('[data-testid=panel-sheet]');
+    await sheet.locator('[data-testid=field-show-parts]').click();
+    await sheet.locator('[data-testid=field-part]').first().click();
     check('...or one part at a time', (await fieldSettings()).showParts !== false && (await fieldSettings()).hiddenParts?.length === 1);
-    await page.locator('.menu [data-testid=field-part]').first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Robot names' }).click();
+    await sheet.locator('[data-testid=field-part]').first().click();
+    await sheet.locator('.setting-row', { hasText: 'Robot names' }).click();
     check('...and the robot names', (await fieldSettings()).showLabels === false && (await fieldSettings()).hiddenParts?.length === 0);
-    await page.locator('.menu .menu-item', { hasText: 'Robot names' }).click();
+    await sheet.locator('.setting-row', { hasText: 'Robot names' }).click();
     await page.keyboard.press('Escape');
   }
   await page.screenshot({ path: resolve(outDir, 'ui-robot-on-field.png') });

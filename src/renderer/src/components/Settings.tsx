@@ -91,10 +91,24 @@ function VideoFolder() {
   );
 }
 
-function Toggle({ checked, onChange, label, help }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  help,
+  disabled,
+  testId,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  help?: string;
+  disabled?: boolean;
+  testId?: string;
+}) {
   return (
-    <label className="setting-row">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className={`setting-row${disabled ? ' disabled' : ''}`} data-testid={testId}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>
         <span className="setting-label">{label}</span>
         {help && <span className="setting-help">{help}</span>}

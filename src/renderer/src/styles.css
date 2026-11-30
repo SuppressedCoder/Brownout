@@ -3247,10 +3247,8 @@ h4 {
   align-items: safe center;
   gap: 4px;
   min-width: 0;
-  max-height: 56px;
-  /* chips wrap; a strip never scrolls sideways */
-  overflow-x: hidden;
-  overflow-y: auto;
+  /* one row: chips that don't fit go behind "+N more" */
+  overflow: visible;
   padding: 3px 6px;
   border-bottom: 1px solid var(--line);
   scrollbar-width: thin;
@@ -3551,3 +3549,156 @@ h4 {
 .panel-frame .field-strip {
   padding-right: 64px;
 }
+/* one row of chips: what does not fit goes behind "+N more", which opens the panel's options sheet */
+.flist.one-row {
+  flex-wrap: nowrap;
+  /* clip, not hidden: the refusal tip below the row still shows */
+  overflow-x: clip;
+}
+.flist.one-row > * {
+  flex: none;
+}
+.flist.one-row > .fchip {
+  max-width: 70%;
+}
+.flist.one-row.typing-end {
+  justify-content: flex-end;
+}
+.strip-more {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--fg);
+  background: var(--bg3);
+}
+.strip-more:hover,
+.strip-more.on {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+/* a panel's options sheet (components/PanelSheet.tsx): beside the panel, not blocking the window */
+.panel-sheet {
+  position: fixed;
+  z-index: 900;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-close {
+  background: none;
+  border: none;
+  color: var(--fg2);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  display: inline-flex;
+}
+.sheet-close:hover {
+  color: var(--fg);
+  background: var(--bg3);
+}
+.sheet-body {
+  overflow-y: auto;
+  padding: 2px 12px 12px;
+  scrollbar-width: thin;
+}
+.sheet-section {
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-section:last-child {
+  border-bottom: none;
+}
+.sheet-section h4 {
+  margin: 4px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sheet-count {
+  color: var(--fg2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-note {
+  color: var(--fg2);
+  font-size: 11.5px;
+  line-height: 1.4;
+  margin: 6px 0 4px;
+}
+.sheet-section .setting-row {
+  padding: 4px 0;
+}
+.sheet-section .setting-row.disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sheet-section .setting-row.plain {
+  gap: 10px;
+}
+.sheet-section .setting-row.plain .setting-label {
+  flex: 1;
+}
+.sheet-slider input[type='range'] {
+  width: 150px;
+}
+.sheet-sub {
+  padding-left: 22px;
+}
+.sheet-seg {
+  display: inline-flex;
+  gap: 2px;
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+.sheet-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.flist.column {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.flist.column > .fchip {
+  font-size: 11.5px;
+  justify-content: flex-start;
+}
+.flist.column > .fchip .fkey {
+  flex: 1;
+}
+.flist.column .fchip.gap-before::before,
+.flist.column .fchip.gap-after::after {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 2px;
+}
+.flist.column .fchip.gap-before::before {
+  top: -3px;
+}
+.flist.column .fchip.gap-after::after {
+  bottom: -3px;
+}
+

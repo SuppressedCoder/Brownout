@@ -6,7 +6,7 @@
  * its line and axis), beside one to add it there, on + Field to add it at
  * the end; or click + Field and type.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useStore } from '../state/store';
 import {
   panelStore,
@@ -165,14 +165,66 @@ export function useStripHidden(id: string): boolean {
   return on && open && inGrid;
 }
 
-export function PanelFieldStrip({ id }: { id: string }) {
+/** What a panel's strip (and its options sheet) lists: the editable fields, and for the 2D field the ones from the robot profile. */
+export function useStripModel(id: string): { edit: PanelEdit; items: FieldListItem[]; auto: string[]; s: PanelSettings } | null {
   const s = useStore(panelStore, (st) => st.panels[id]);
   const fields = useFieldIndex();
   const logs = useStore(sessionStore, (st) => st.logs);
-  const hidden = useStripHidden(id);
-  if (!s || hidden) return null;
+  if (!s) return null;
   const edit = s.type === 'commands' ? null : panelEdit(id, s);
   if (!edit) return null;
+  let items: FieldListItem[] = edit.keys.map((key) => ({ key }));
+  if (s.type === 'graph') {
+    const numeric = (k: string) => (fields.get(k)?.kind ?? 'number') === 'number';
+    items = s.series.map((x, i) => ({
+      key: x.key,
+      swatch: <LineSwatch index={i} />,
+      extra: numeric(x.key) ? (
+        <button className="chip-btn axis-btn" title="Left or right axis" onClick={() => toggleAxis(id, x.key)} data-testid="axis-toggle">
+          {x.axis === 'left' ? 'L' : 'R'}
+        </button>
+      ) : undefined,
+    }));
+  }
+  // the 2D field also draws the robot, its path and the cameras, from the robot profile: shown first, set in Robot setup
+  const auto = s.type === 'field' ? shownKeys(s, logs).filter((k) => !edit.keys.includes(k)) : [];
+  return { edit, items, auto, s };
+}
+
+/** The 2D field's fields that come from the robot profile: click one to change it in Robot setup. */
+export function AutoChips({ keys, id }: { keys: string[]; id: string }) {
+  return (
+    <>
+      {keys.map((k) => (
+        <span
+          key={k}
+          className="chip fchip fixed"
+          title={`${k}
+From the robot profile; click to change it in Robot setup`}
+          onMouseEnter={() => pointAtField(k, id)}
+          onMouseLeave={() => pointAtField(null)}
+          onClick={openFieldSetup}
+          data-testid="fchip-auto"
+        >
+          <KeyText k={k} />
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Open a panel's options sheet (its fields as a list, and its display options). */
+export function openPanelSheet(id: string): void {
+  uiStore.set((u) => ({ panelSheetFor: u.panelSheetFor === id ? null : id }));
+}
+
+export function PanelFieldStrip({ id }: { id: string }) {
+  const model = useStripModel(id);
+  const hidden = useStripHidden(id);
+  const [cut, setCut] = useState<{ fields: number; add: boolean }>({ fields: 0, add: false });
+  const sheetOpen = useStore(uiStore, (u) => u.panelSheetFor === id);
+  if (!model || hidden) return null;
+  const { edit, items, auto, s } = model;
 
   if (s.type === 'stats') {
     return (
@@ -189,21 +241,7 @@ export function PanelFieldStrip({ id }: { id: string }) {
     );
   }
 
-  let items: FieldListItem[] = edit.keys.map((key) => ({ key }));
-  if (s.type === 'graph') {
-    const numeric = (k: string) => (fields.get(k)?.kind ?? 'number') === 'number';
-    items = s.series.map((x, i) => ({
-      key: x.key,
-      swatch: <LineSwatch index={i} />,
-      extra: numeric(x.key) ? (
-        <button className="chip-btn axis-btn" title="Left or right axis" onClick={() => toggleAxis(id, x.key)} data-testid="axis-toggle">
-          {x.axis === 'left' ? 'L' : 'R'}
-        </button>
-      ) : undefined,
-    }));
-  }
-  // the 2D field also draws the robot, its path and the cameras, from the robot profile: shown first, set in Robot setup
-  const auto = s.type === 'field' ? shownKeys(s, logs).filter((k) => !edit.keys.includes(k)) : [];
+  const more = cut.fields > 0 || cut.add;
   return (
     <StripRow>
       <FieldList
@@ -214,27 +252,19 @@ export function PanelFieldStrip({ id }: { id: string }) {
         onReplace={edit.replace}
         onRemove={edit.remove}
         testId="strip-list"
-        lead={
-          auto.length > 0 && (
-            <>
-              {auto.map((k) => (
-                <span
-                  key={k}
-                  className="chip fchip fixed"
-                  title={`${k}
-From the robot profile; click to change it in Robot setup`}
-                  onMouseEnter={() => pointAtField(k, id)}
-                  onMouseLeave={() => pointAtField(null)}
-                  onClick={openFieldSetup}
-                  data-testid="fchip-auto"
-                >
-                  <KeyText k={k} />
-                </span>
-              ))}
-            </>
-          )
-        }
+        onOverflow={(fields, add) => setCut({ fields, add })}
+        lead={auto.length > 0 && <AutoChips keys={auto} id={id} />}
       />
+      {more && (
+        <button
+          className={`chip strip-more${sheetOpen ? ' on' : ''}`}
+          onClick={() => openPanelSheet(id)}
+          title="Show all of this panel's fields as a list, with its options"
+          data-testid="strip-more"
+        >
+          {cut.fields > 0 ? `+${cut.fields} more` : 'All fields'}
+        </button>
+      )}
     </StripRow>
   );
 }
