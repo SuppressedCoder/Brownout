@@ -355,8 +355,18 @@ export function Sidebar() {
           </span>
         </div>
         {!inPanels && (
-          <button className={`tool-btn${showGenerated ? ' active' : ''}`} title="Show struct / array children" onClick={() => setShowGenerated(!showGenerated)}>
-            {'{}'}
+          <button
+            className={`tool-btn${showGenerated ? ' active' : ''}`}
+            title={
+              showGenerated
+                ? "Parts are shown: each part of a struct or array is its own field (a pose's x, y and rotation, each array item, an array's length). Click to list whole fields only."
+                : "Only whole fields are listed. Click to also list each part of a struct or array (a pose's x, y and rotation, each array item, an array's length)."
+            }
+            aria-pressed={showGenerated}
+            onClick={() => setShowGenerated(!showGenerated)}
+            data-testid="parts-toggle"
+          >
+            Parts
           </button>
         )}
         <button

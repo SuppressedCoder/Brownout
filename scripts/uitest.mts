@@ -198,6 +198,25 @@ async function main() {
     );
     await page.screenshot({ path: resolve(outDir, 'ui-field-filter.png') });
     await page.keyboard.press('Escape');
+    // Parts: each part of a struct or array as its own field; off lists whole fields only
+    await input.fill('Robot');
+    await page.waitForTimeout(200);
+    const listed = () =>
+      page.locator('[data-testid=field-tree] .tree-row.field').evaluateAll((els) => els.map((e) => (e as unknown as { dataset: { key: string } }).dataset.key));
+    const withParts = await listed();
+    await page.locator('[data-testid=parts-toggle]').click();
+    await page.waitForTimeout(200);
+    const wholeOnly = await listed();
+    check(
+      'Parts off lists whole fields only, and says so',
+      wholeOnly.length > 0 &&
+        wholeOnly.length < withParts.length &&
+        (await page.locator('[data-testid=parts-toggle]').getAttribute('aria-pressed')) === 'false' &&
+        /whole fields/.test((await page.locator('[data-testid=parts-toggle]').getAttribute('title')) ?? ''),
+      `${withParts.length} -> ${wholeOnly.length}`,
+    );
+    await page.locator('[data-testid=parts-toggle]').click();
+    await input.fill('');
     check('Escape clears the search', (await page.locator('[data-testid=type-chip]').count()) === 0 && (await input.inputValue()) === '');
     // results that share a folder: the folder once above a box of them, each row only the rest of its name
     await input.type('power');
