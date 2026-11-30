@@ -713,7 +713,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = pal.err;
-      ctx.font = '10px sans-serif';
+      ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(formatTick(th), x0 + 4, y - 2);
@@ -774,7 +774,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
     for (const ln of laneRects) {
       drawNumeric([ln.log], ln.y0 + 2, ln.y1 - 2);
       ctx.fillStyle = ln.log.color;
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = 'bold 11px "Inter Variable", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText(ln.log.name, x1 - 4, ln.y0 + 3);
@@ -805,7 +805,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
         ctx.beginPath();
         ctx.rect(x0, laneY, x1 - x0, LANE_H - 2);
         ctx.clip();
-        ctx.font = '10px sans-serif';
+        ctx.font = '10px "Inter Variable", sans-serif';
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
         let lastEnd = -Infinity;
@@ -839,7 +839,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
         legend.push({ color: log.color, dash: [], label: (logs.length > 1 ? `${log.name} · ` : '') + shortKey(s.key), value });
       }
       ctx.fillStyle = logs.length > 1 ? log.color : pal.fg2;
-      ctx.font = '10px sans-serif';
+      ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
       ctx.fillText(shortKey(s.key, 1).slice(0, 9), x0 - 4, laneY + LANE_H / 2 - 1);
@@ -867,7 +867,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
   // Legend: one line above the plot (never over the data). Click it for the full list.
   if (legend.length) {
     ctx.save();
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const sy = TOP + STRIP_H / 2 - 2;
@@ -947,7 +947,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
   // Note for graphs with their own time range
   if (!settings.linked) {
     ctx.fillStyle = pal.warn;
-    ctx.font = '10px sans-serif';
+    ctx.font = '10px "Inter Variable", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillText(`own range · ${formatTime(t0)} to ${formatTime(t1)}`, x1 - 4, plotTop + 2);

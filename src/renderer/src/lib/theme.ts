@@ -16,7 +16,10 @@ export interface Palette {
   fg2: string;
   /** Maximum-contrast text (white on dark themes, black on light). */
   strong: string;
+  /** Interface accent (focus, lit controls, drop targets). Neutral, so color on screen always means data. */
   accent: string;
+  /** Text on an accent-filled control. */
+  onAccent: string;
   activeBg: string;
   hoverBg: string;
   warn: string;
@@ -52,8 +55,9 @@ const PALETTES: Record<ThemeId, Palette> = {
     fg: '#e8eaed',
     fg2: '#9aa0a6',
     strong: '#ffffff',
-    accent: '#4f9ef7',
-    activeBg: '#2b4a75',
+    accent: '#d5dbe3',
+    onAccent: '#15171c',
+    activeBg: '#3a404b',
     hoverBg: 'rgba(255,255,255,0.06)',
     warn: '#edc948',
     err: '#e15759',
@@ -83,8 +87,9 @@ const PALETTES: Record<ThemeId, Palette> = {
     fg: '#1c2026',
     fg2: '#5a6370',
     strong: '#000000',
-    accent: '#1b6fd1',
-    activeBg: '#cfe2fb',
+    accent: '#2b3440',
+    onAccent: '#ffffff',
+    activeBg: '#d9dee5',
     hoverBg: 'rgba(0,0,0,0.06)',
     warn: '#a87900',
     err: '#c6303a',
@@ -114,8 +119,9 @@ const PALETTES: Record<ThemeId, Palette> = {
     fg: '#ffffff',
     fg2: '#d6d6d6',
     strong: '#ffffff',
-    accent: '#7cc0ff',
-    activeBg: '#0f4f8f',
+    accent: '#ffffff',
+    onAccent: '#000000',
+    activeBg: '#3d3d3d',
     hoverBg: 'rgba(255,255,255,0.14)',
     warn: '#ffe14d',
     err: '#ff6b6b',
@@ -162,6 +168,8 @@ export function modeFill(mode: string): string {
 export function toneColor(tone: Tone): string {
   const p = T();
   switch (tone) {
+    case 'muted':
+      return p.fg2;
     case 'err':
       return p.err;
     case 'warn':
@@ -180,11 +188,13 @@ export function severityColor(sev: string): string {
   return sev === 'error' ? p.err : sev === 'warning' ? p.warn : p.fg2;
 }
 
-/** The colors panels are marked with, by number (tabs, the field list); see lib/panelLinks.ts. */
-const PANEL_COLORS_DARK = ['#4f9ef7', '#59c27a', '#f28e2b', '#b07aa1', '#edc948', '#76b7b2', '#ff9da7', '#9c9ede'];
-const PANEL_COLORS_LIGHT = ['#1b6fd1', '#2f8a4a', '#c9670a', '#8a4f7d', '#a87900', '#2f7f79', '#c2417a', '#5a5fc0'];
+/**
+ * The badge behind a panel's number (tabs, the field list); see lib/panelLinks.ts. Neutral: the number
+ * names the panel, and hues are kept for logs.
+ */
 export function panelColors(): string[] {
-  return T().dark ? PANEL_COLORS_DARK : PANEL_COLORS_LIGHT;
+  const p = T();
+  return Array(8).fill(p.id === 'contrast' ? '#d6d6d6' : p.dark ? '#aab1bb' : '#5a6370');
 }
 
 export function applyTheme(): void {
@@ -207,6 +217,7 @@ export function applyTheme(): void {
   set('--err-text', p.errText);
   set('--warn-text', p.warnText);
   set('--accent-soft', withAlpha(p.accent, 0.2));
+  set('--on-accent', p.onAccent);
   panelColors().forEach((c, i) => set(`--panel-${i + 1}`, c));
   set('--on-panel', p.dark ? 'rgba(0,0,0,0.85)' : '#ffffff');
   root.dataset.theme = p.id;

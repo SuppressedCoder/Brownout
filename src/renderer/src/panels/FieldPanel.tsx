@@ -475,7 +475,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
     ctx.stroke();
   }
   ctx.fillStyle = pal.fg2;
-  ctx.font = '10px sans-serif';
+  ctx.font = '10px "Inter Variable", sans-serif';
   ctx.textBaseline = 'bottom';
   ctx.textAlign = 'left';
   ctx.fillText(blueLeft ? 'BLUE' : 'RED', fx0 + 4, fy0 + fh - 3);
@@ -495,7 +495,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
       ctx.strokeRect(tx - 3.5, ty - 3.5, 7, 7);
       if (scale > 26) {
         const label = String(tg.id);
-        ctx.font = '9px sans-serif';
+        ctx.font = '9px "Inter Variable", sans-serif';
         const lw = ctx.measureText(label).width;
         ctx.fillStyle = pal.legendBg;
         ctx.fillRect(tx + 5, ty - 6, lw + 4, 12);
@@ -671,7 +671,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
           ctx.strokeRect(tx - 5.5, ty - 5.5, 11, 11);
           if (pt.id !== undefined) {
             const label = String(pt.id);
-            ctx.font = 'bold 10px sans-serif';
+            ctx.font = 'bold 10px "Inter Variable", sans-serif';
             const lw = ctx.measureText(label).width;
             ctx.fillStyle = pal.legendBg;
             ctx.fillRect(tx + 7, ty - 7, lw + 6, 14);
@@ -718,7 +718,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
 
   // Camera readout, bottom left
   if (readout.length) {
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     // keep the readout to about a quarter of a small panel
@@ -744,7 +744,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
   }
 
   // Caption and legend stay fixed to the panel while the field zooms under them
-  ctx.font = '11px sans-serif';
+  ctx.font = '11px "Inter Variable", sans-serif';
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
   const rows = logs.map((log) => `${log.name}${log.matchInfo.alliance ? ` (${log.matchInfo.alliance})` : ''}${log.roles.robotPose ? '' : ' — no pose'}`);
@@ -760,7 +760,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
     });
   }
   ctx.fillStyle = pal.fg2;
-  ctx.font = '10px sans-serif';
+  ctx.font = '10px "Inter Variable", sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
   ctx.fillText(
@@ -837,7 +837,7 @@ function drawRobot(
   ctx.restore();
   if (label) {
     ctx.fillStyle = style === 'solid' ? pal.strong : color;
-    ctx.font = '10px sans-serif';
+    ctx.font = '10px "Inter Variable", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = labelBelow !== false ? 'top' : 'bottom';
     // a turned robot reaches further than half its width: clear its corners

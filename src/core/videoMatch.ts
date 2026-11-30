@@ -69,6 +69,15 @@ function names(words: string[], n: number): RegExp {
 }
 
 /** How well a video file name matches the log's match: 0 = not this match; higher is a better match. */
+/**
+ * How the app names a log that belongs to a match: "Match 12" for a qualification match,
+ * "Playoff 4" and "Practice 3" for the others. Teams talk about matches by number; the event
+ * is shown beside it (comparison table, log info), not in the name.
+ */
+export function matchLabel(key: MatchKey): string {
+  return `${key.kind === 'q' ? 'Match' : key.kind === 'e' ? 'Playoff' : 'Practice'} ${key.number}`;
+}
+
 export function videoMatchScore(videoName: string, key: MatchKey): number {
   const base = videoName.replace(/\.[a-z0-9]+$/i, '');
   // a name that says another kind of match with this number is a different match

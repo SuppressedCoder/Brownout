@@ -332,7 +332,7 @@ function drawCommands(dc: DrawContext, id: string, hoverStore: Store<Hover>) {
   if (lay.logs.length > 1) {
     let x = 8;
     const y = 11;
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.textAlign = 'left';
     for (const log of lay.logs) {
       const rows = lay.byLog.get(log.id);
@@ -433,7 +433,7 @@ function drawCommands(dc: DrawContext, id: string, hoverStore: Store<Hover>) {
     ctx.fillStyle = on ? pal.strong : pal.fg2;
     ctx.fillText(stat, LABEL_W - 10, y + lay.rowH / 2);
     const statW = ctx.measureText(stat).width;
-    ctx.font = on ? 'bold 12px sans-serif' : '11px sans-serif';
+    ctx.font = on ? 'bold 12px "Inter Variable", sans-serif' : '11px "Inter Variable", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = on ? pal.strong : pal.fg;
     ctx.fillText(fitText(ctx, name, LABEL_W - 28 - statW), 12, y + lay.rowH / 2);

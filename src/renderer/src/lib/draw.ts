@@ -2,6 +2,7 @@
 import { formatTime } from '@core/alignment';
 import type { LogEntry } from '../state/session';
 import { T, modeSolid, modeFill } from './theme';
+import { withAlpha } from './colors';
 
 export function niceStep(span: number, target: number): number {
   const raw = span / Math.max(1, target);
@@ -70,8 +71,12 @@ export function drawModeBands(
     const xb = Math.min(x1, xOf(b));
     if (xb - xa < 0.5) continue;
     if (r.mode === 'disabled' && !solid) continue;
-    ctx.fillStyle = solid ? modeSolid(r.estop ? 'estop' : r.mode) : modeFill(r.estop ? 'estop' : r.mode);
+    // solid bands (timeline lanes) are half-strength greys: the modes line up in every aligned log, so they
+    // stay behind the data; an E-stop is a problem and keeps its full color
+    ctx.fillStyle = solid ? (r.estop ? modeSolid('estop') : withAlpha(modeSolid(r.mode), 0.5)) : modeFill(r.estop ? 'estop' : r.mode);
     ctx.fillRect(xa, y0, xb - xa, y1 - y0);
+    // auto and teleop are both grey: auto is also hatched, so the two differ in shape, not only shade
+    if (r.mode === 'auto' && !r.estop) hatch(ctx, xa, y0, xb - xa, y1 - y0, solid ? withAlpha(modeSolid('auto'), 0.45) : withAlpha(modeSolid('auto'), Math.min(0.5, T().modeAlpha * 2)));
     if (r.estop) {
       ctx.save();
       ctx.strokeStyle = T().fieldLine;
@@ -85,6 +90,24 @@ export function drawModeBands(
       ctx.restore();
     }
   }
+}
+
+/** Diagonal stripes over a rectangle (the auto period's texture). */
+export function hatch(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string, gap = 6): void {
+  if (w <= 0 || h <= 0) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let sx = x - h - (x % gap); sx < x + w; sx += gap) {
+    ctx.moveTo(sx, y + h);
+    ctx.lineTo(sx + h, y);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 export function drawCursor(ctx: CanvasRenderingContext2D, x: number, y0: number, y1: number, color: string = T().cursor, dashed = false): void {

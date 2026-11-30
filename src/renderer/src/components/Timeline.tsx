@@ -41,7 +41,7 @@ import { settingsStore } from '../state/settings';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
-import { drawModeBands, drawTimeAxis, drawCursor } from '../lib/draw';
+import { drawModeBands, drawTimeAxis, drawCursor, hatch } from '../lib/draw';
 import { EVENT_GLYPHS, MODE_LABEL, withAlpha, stringColor } from '../lib/colors';
 import { T, modeSolid, toneColor } from '../lib/theme';
 import { client } from '../worker/client';
@@ -720,7 +720,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
   // Overview strip: primary log's modes (solid) and the visible-range window with its grips.
   // The label says what the strip covers (the match or the whole log) and switches it on click.
   const canTrim = matchExtent(st.logs) !== null;
-  ctx.font = '10px sans-serif';
+  ctx.font = '10px "Inter Variable", sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
   const ovLabel = canTrim ? (trimmedToMatch() ? 'Match' : 'Whole log') : 'Overview';
@@ -799,7 +799,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     ctx.fillStyle = pal.rowBg;
     ctx.fillRect(x0, row.y, x1 - x0, row.h - 1);
     ctx.fillStyle = row.log ? row.log.color : pal.fg2;
-    ctx.font = '10px sans-serif';
+    ctx.font = '10px "Inter Variable", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     ctx.fillText(row.label.slice(0, 18), x0 - 6, row.y + Math.min(row.h, LANE_H) / 2);
@@ -811,9 +811,9 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
       case 'mode': {
         const l = row.log!;
         drawModeBands(ctx, l, x0, x1, row.y + 1, row.y + row.h - 2, t0, t1, true);
-        // labels inside wide bands
-        ctx.fillStyle = pal.onBand;
-        ctx.font = 'bold 9px sans-serif';
+        // labels inside wide bands (the bands are half-strength, so the label uses the text color)
+        ctx.fillStyle = pal.fg;
+        ctx.font = 'bold 9px "Inter Variable", sans-serif';
         ctx.textAlign = 'left';
         for (const r of l.robotState.ranges) {
           if (r.mode === 'disabled') continue;
@@ -823,14 +823,14 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
         }
         if (l.manualOffset !== 0) {
           ctx.fillStyle = pal.fg;
-          ctx.font = '9px sans-serif';
+          ctx.font = '9px "Inter Variable", sans-serif';
           ctx.textAlign = 'right';
           ctx.fillText(`nudge ${l.manualOffset >= 0 ? '+' : ''}${l.manualOffset.toFixed(2)} s`, x1 - 3, row.y + row.h / 2);
         }
         break;
       }
       case 'events': {
-        ctx.font = '11px sans-serif';
+        ctx.font = '11px "Inter Variable", sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         logs.forEach((l, li) => {
@@ -876,7 +876,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
           ctx.lineTo(x, row.y + row.h - 2);
           ctx.fill();
           ctx.fillStyle = pal.fg;
-          ctx.font = '9px sans-serif';
+          ctx.font = '9px "Inter Variable", sans-serif';
           ctx.textAlign = 'left';
           ctx.fillText(b.text.slice(0, 30), x + 6, row.y + row.h / 2);
         }
@@ -891,7 +891,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
           if (!s) return;
           if (s.kind === 'boolean' || s.kind === 'string') {
             const [i0, i1] = visibleIndexRange(s.t, l.offset, t0, t1);
-            ctx.font = '9px sans-serif';
+            ctx.font = '9px "Inter Variable", sans-serif';
             ctx.textAlign = 'left';
             let lastEnd = -Infinity;
             for (let i = i0; i <= i1; i++) {
@@ -1033,7 +1033,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
       break;
   }
   // mode legend
-  ctx.font = '9px sans-serif';
+  ctx.font = '9px "Inter Variable", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   let lx = 4;
@@ -1042,18 +1042,20 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     if (lx + w > x0 - 6) break;
     ctx.fillStyle = modeSolid(m);
     ctx.fillRect(lx, height - AXIS_H + 4, 8, 8);
+    if (m === 'auto') hatch(ctx, lx, height - AXIS_H + 4, 8, 8, 'rgba(0,0,0,0.3)', 4);
     ctx.fillStyle = pal.fg2;
     ctx.fillText(MODE_LABEL[m], lx + 10, height - AXIS_H + 8);
     lx += w;
   }
 }
 
+/** Battery strip: quiet while the voltage is fine, amber when it sags, red below the brownout limit. */
 function voltageColor(v: number, brownout: number): string {
   const p = T();
   if (v < brownout) return p.err;
-  if (v < 8.5) return '#f28e2b';
-  if (v < 10.5) return p.dark ? '#edc948' : '#d6a800';
-  return p.ok;
+  if (v < 8.5) return p.warn;
+  if (v < 10.5) return withAlpha(p.warn, 0.45);
+  return p.line;
 }
 
 // ---------------------------------------------------------------------------

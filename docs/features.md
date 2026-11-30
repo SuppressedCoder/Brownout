@@ -13,7 +13,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 ## 1. Getting logs in
 
 - **Open logs:** File, Open logs (Ctrl+O), or drag `.wpilog` files onto the window from anywhere. Several at once is normal: comparing matches is what Brownout is for.
-- **Demo logs:** Settings, Demo logs loads three made-up 2026 matches (NYROC Q12, Q18, Q23) with their own robot profile. Q18 has a brownout and a camera dropout; Q12 has a bad camera reading and the position snap that follows it. Good for trying everything below.
+- **Demo logs:** Settings, Demo logs loads three made-up 2026 matches (Match 12, 18 and 23 at NYROC) with their own robot profile. Q18 has a brownout and a camera dropout; Q12 has a bad camera reading and the position snap that follows it. Good for trying everything below.
 - **Last session:** the logs you had open come back on the next launch (Settings, General, "Reopen the last session's logs" turns it off).
 - **Command line** (desktop and dev builds): `--open <file.wpilog>` (repeatable), `--demo`, `--preset <id>` (`quick`, `power`, `autos`, `compare`, `code`, `replay`), `--screenshot <png>`.
 - **Browser build** (`npm run web`): the same interface in a browser, opening files you drop or pick. It cannot reopen files by path (no session restore) and does not offer match videos.
@@ -57,10 +57,10 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 
 ### 2.3 Compare matches side by side
 
-1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each gets its own color, shown on its chip in the header.
+1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each is named by its match ("Match 12", "Playoff 4", "Practice 2") and gets its own color, shown on its chip in the header. Log colors are never used for anything else, so a color on screen always means a log.
 2. **Line them up:** **Align** in the header, **Auto start** (the default) puts t = 0 at the start of auto in every log. To fix a small offset by eye, **Alt-drag that log's lane** on the timeline.
 3. **Pick the layout:** Preset, **Compare Matches** gives:
-   - **Compare matches table:** one row per log: event, match, alliance, auto routine, code version, time enabled, minimum and average voltage, brownouts, peak current, energy, battery resistance, loop overruns, errors, position vs vision findings, path errors. Click a value to go to that moment. **+ Field** (under its tab) adds min, mean and max columns for any number, over enabled, auto, teleop or the whole log;
+   - **Compare matches table:** one row per log: event, match, alliance, auto routine, code version, time enabled, minimum and average voltage, brownouts, peak current, energy, battery resistance, loop overruns, errors, position vs vision findings, path errors. Click a value to go to that moment. The **Spread** row at the bottom (highest minus lowest) is the one to read first, and a value past a limit (a minimum below the brownout threshold, any brownout or error) is red. **+ Field** (under its tab) adds min, mean and max columns for any number, over enabled, auto, teleop or the whole log;
    - **an overlaid battery graph:** every log on the same axes, in its own color;
    - **the 2D field** with every log's robot, and a long trail so whole paths overlay;
    - **voltage statistics** per log.
@@ -186,9 +186,9 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 
 **Lanes and tracks:**
 
-- **mode lanes**, one per log: disabled, auto, teleop, utility and e-stop, labeled inside wide bands;
-- **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10);
-- **battery strip:** voltage color-coded, red below the brownout threshold;
+- **mode lanes**, one per log: disabled, auto, teleop, utility and e-stop, labeled inside wide bands. Modes are greys (auto is also striped), because lined-up logs share them; only an e-stop is red;
+- **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10). Red marks a brownout or an error, amber a warning; markers that only note a moment are grey;
+- **battery strip:** quiet while the voltage is fine, amber below 10.5 V and stronger below 8.5 V, red below the brownout threshold;
 - **bookmarks:** **B** adds one at the cursor with an optional note ("got hit here"). Alt-click the "Bookmarks" label to remove them all;
 - **your tracks:** add any field from the field list (its "Add as a timeline track" button). On/off fields draw as bars, text and state fields as labeled segments, numbers as a color strip, with the value at the cursor at the right. Good for "has a game piece", the superstructure state, the selected auto. Alt-click a track's label to remove it;
 - **tags-seen tracks**, one per camera (the 2D field's Display menu).
@@ -208,7 +208,7 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 - **Star** a field to make it a favorite. Favorites sit at the top and are saved in the robot profile.
 - **"Add as a timeline track"** button on a field row.
 - **`{}` button:** shows or hides the fields Brownout made itself (`/Brownout/...`) and the parts of structs and arrays.
-- **Badges** show each field's type and unit; colored dots show which open logs have it. **Numbered squares** show which panels it is in (the number and color match the panel's tab).
+- **Badges** show each field's type and unit; colored dots show which open logs have it. **Numbered squares** show which panels it is in (the number matches the panel's tab).
 - **Point at a field** and the panels showing it light up, and in a graph its line is drawn bolder. **Point at a panel's tab** (or a chip under it) and its fields light up in the list.
 - **In panels** (next to the search): the list becomes a preview of what the panels show. One section per area of the grid, for the panel in front there (switch a tab and its section follows), each scrolling on its own. Panels that never show a field (Console & events, Log info) get no section, nor does Commands while it finds its list by itself. **Click a section's header** to minimize it to that line (with how many fields it holds), and again to bring it back; the others share the room, and it is remembered. Each field is drawn the way its panel draws it (a graph's line and axis, the 2D field's robot or camera) with its value at the cursor for every log; a pose shows x, y and its heading on one line. A field in two panels is in both sections. The search narrows the sections too. While it is on, the strips under the panels' tabs are hidden, and each section edits its panel instead: **+ Field** at the end of a section adds one (an empty Statistics panel has its field box there), a row's remove button takes it out, **L** / **R** switches a graph line's axis, and a row of the 2D field's robot, path or cameras opens Robot setup. Rows drag like the field list's: drop one on another section to add it there, on a row to swap that field, or on a row's top or bottom edge to put it just above or below (to reorder a panel). Click In panels again for the normal list and the strips; it is remembered.
 - **Inspector** (bottom of the sidebar): the selected fields' values at the cursor, per log, with structs expanded. **Click a value to copy it** (in full, not rounded); click a field's name to copy the name.
@@ -228,7 +228,7 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 ## 7. Panels and the grid (the Panels view)
 
 - **Add panel** (header) adds any panel type. New panels open as tabs in the active group.
-- **Panel numbers:** each panel's tab starts with its number in a colored square, counted in reading order. The field list shows the same squares next to each field the panel shows.
+- **Panel numbers:** each panel's tab starts with its number in a grey square, counted in reading order. The field list shows the same squares next to each field the panel shows.
 - **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup. While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
 - **Arrange:** drag a panel's tab onto another panel's edge to split it, or onto its tabs to stack it. Drag the borders between panels to resize them.
 - **Maximize one panel:** the button at its top right (it shows on hover), **double-click its tab**, or **Ctrl+Enter**. The same again restores it. The timeline stays visible, and maximizing never marks a preset as changed.
@@ -557,7 +557,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - reopen the last session;
   - the **videos folder**;
   - brownout threshold (6.3 V roboRIO 1, 6.75 V roboRIO 2, or higher), season field, AprilTag map (built-in welded or AndyMark, or your own JSON).
-- **Appearance:** dark, light or high-contrast theme; the color of each log and of each robot mode.
+- **Appearance:** dark, light or high-contrast theme; the color of each log and of each robot mode. Logs you had kept at the old default colors move to the new ones.
 - **Robot:** the robot profile (section 12).
 - **Keybinds:** every shortcut can be rebound. Click a key and press the new one; a key already in use moves to the new command, and the old one is unbound. Reset one or all.
 - **Demo logs.**

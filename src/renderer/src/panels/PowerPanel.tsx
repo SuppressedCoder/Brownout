@@ -629,7 +629,7 @@ function drawStacks(dc: DrawContext) {
     const colors = keys.map((_, i) => (i < profile.subsystems.length ? profile.subsystems[i].color : UNASSIGNED_COLOR));
     const series = keys.map((k) => client.peekSeries(log.id, k));
     ctx.fillStyle = log.color;
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     if (!keys.length || series.some((s) => !s || s.kind !== 'number')) {
@@ -703,7 +703,7 @@ function drawStacks(dc: DrawContext) {
     }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     const label = `${log.name} · amps`;
     ctx.fillStyle = pal.legendBg;
     ctx.fillRect(x0 + 3, top + 2, ctx.measureText(label).width + 8, 15);

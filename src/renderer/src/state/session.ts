@@ -10,6 +10,7 @@ import { computeOffset, type AlignMode } from '@core/alignment';
 import { SEASONS, type AprilTag, type SeasonPreset } from '@core/field';
 import type { Role } from '@core/roles';
 import { shortName } from '../lib/format';
+import { logMatchKey, matchLabel } from '@core/videoMatch';
 import { timeStore, fitView, reclampView, timeBounds } from './time';
 import { settingsStore } from './settings';
 import type { LoadStage } from '../worker/protocol';
@@ -217,7 +218,7 @@ export async function openSources(sources: LogSource[], onError?: (name: string,
         const entry: LogEntry = {
           ...summary,
           fileName: summary.name,
-          name: uniqueName(shortName(summary.name), st.logs),
+          name: uniqueName(logName(summary), st.logs),
           colorIndex,
           color: settingsStore.get().logColors[colorIndex],
           offset: 0,
@@ -236,6 +237,12 @@ export async function openSources(sources: LogSource[], onError?: (name: string,
   }
   if ((wasEmpty || wasFull) && sessionStore.get().logs.length) fitView();
   return failed;
+}
+
+/** "Match 12" when the log names its match (FMS data or the file name), else a short file name. */
+function logName(summary: { name: string; matchInfo: { matchType?: string; matchNumber?: number; eventName?: string } }): string {
+  const key = logMatchKey(summary.matchInfo, summary.name);
+  return key ? matchLabel(key) : shortName(summary.name);
 }
 
 function uniqueName(base: string, logs: LogEntry[]): string {

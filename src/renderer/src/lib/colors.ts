@@ -3,18 +3,19 @@ import type { IconName } from './icons';
 
 export const MODE_LABEL: Record<string, string> = { disabled: 'DISABLED', auto: 'AUTO', teleop: 'TELEOP', test: 'UTILITY', estop: 'E-STOP' };
 
-export type Tone = 'err' | 'warn' | 'orange' | 'pink' | 'purple';
+/** Red and amber mean a problem; everything that only marks a moment is muted. */
+export type Tone = 'err' | 'warn' | 'muted' | 'orange' | 'pink' | 'purple';
 
 /** How each kind of event is marked on the timeline and in lists: one of the app's icons, in a tone. */
 export const EVENT_GLYPHS: Record<string, { icon: IconName; tone: Tone; label: string }> = {
   brownout: { icon: 'bolt', tone: 'err', label: 'Brownout' },
-  reboot: { icon: 'refresh', tone: 'orange', label: 'Program start' },
+  reboot: { icon: 'refresh', tone: 'muted', label: 'Program start' },
   overrun: { icon: 'clock', tone: 'warn', label: 'Loop overrun' },
   error: { icon: 'error', tone: 'err', label: 'Error' },
   warning: { icon: 'warning', tone: 'warn', label: 'Warning' },
-  alert: { icon: 'alert', tone: 'pink', label: 'Alert' },
-  disconnect: { icon: 'disconnect', tone: 'purple', label: 'Disconnect' },
-  vision: { icon: 'target', tone: 'orange', label: 'Position and vision' },
+  alert: { icon: 'alert', tone: 'warn', label: 'Alert' },
+  disconnect: { icon: 'disconnect', tone: 'warn', label: 'Disconnect' },
+  vision: { icon: 'target', tone: 'muted', label: 'Position and vision' },
 };
 
 /** Line dash per field index so overlaid logs keep one color per log and one style per field. */

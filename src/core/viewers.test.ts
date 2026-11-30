@@ -6,7 +6,7 @@ import { controllerKeys, decodeButtons, decodePov } from './controller';
 import { commandsFromNames, commandsFromBooleans, detectCommandSources } from './commands';
 import { reportHtml, matchClock, matchTitle, type ReportInput } from './report';
 import type { ModeRange } from './robotState';
-import { logMatchKey, videoMatchScore, rankVideos } from './videoMatch';
+import { logMatchKey, matchLabel, videoMatchScore, rankVideos } from './videoMatch';
 import { findPoseJumps, findDisagreements, annotateFindings, describeFinding } from './analyzers/poseDeviations';
 import { parseMarkdown, parseInline, blockText, type Block } from './markdown';
 import guide from '../../docs/features.md?raw';
@@ -345,6 +345,16 @@ describe('match report', () => {
     expect(bare).toContain('No loop overruns.');
     expect(bare).not.toContain('<svg');
     expect(bare).not.toContain('<h2>Vision</h2>');
+  });
+});
+
+describe('naming a log by its match', () => {
+  it('calls a log by its match number, the way teams talk about matches', () => {
+    expect(matchLabel(logMatchKey({}, 'FRC_20260321_143012_NYROC_Q12.wpilog')!)).toBe('Match 12');
+    expect(matchLabel(logMatchKey({ matchType: 'Qualification', matchNumber: 89, eventName: 'CURIE' }, 'x.wpilog')!)).toBe('Match 89');
+    expect(matchLabel(logMatchKey({}, 'FRC_20260321_143012_E3.wpilog')!)).toBe('Playoff 3');
+    expect(matchLabel(logMatchKey({ matchType: 'Practice', matchNumber: 2 }, 'x.wpilog')!)).toBe('Practice 2');
+    expect(logMatchKey({}, 'FRC_20260321_143012.wpilog')).toBeNull();
   });
 });
 

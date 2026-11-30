@@ -27,11 +27,14 @@ interface Col {
   format?: (v: number | string | undefined) => string;
   onClick?: (log: LogEntry) => void;
   title?: string;
+  /** True when this log's value crossed a limit; the cell is drawn as a problem. */
+  bad?: (v: number | string | undefined) => boolean;
 }
 
 export function ComparePanel({ id }: { id: string }) {
   const settings = useStore(panelStore, (s) => s.panels[id] as CompareSettings);
   const logs = useStore(sessionStore, (s) => s.logs);
+  const threshold = useStore(sessionStore, (s) => s.brownoutThreshold);
   const fields = useFieldIndex();
   const [sort, setSort] = useState<{ id: string; dir: 1 | -1 } | null>(null);
   const tick = useSeriesTick();
@@ -60,9 +63,16 @@ export function ComparePanel({ id }: { id: string }) {
         value: (l) => l.power.minVoltage,
         format: (v) => (v === undefined ? '—' : `${(v as number).toFixed(2)}`),
         onClick: (l) => jumpTo(l, l.power.minVoltageT),
+        bad: (v) => typeof v === 'number' && v < threshold,
       },
       { id: 'avgv', label: 'Avg V', value: (l) => l.power.avgVoltage, format: (v) => (v === undefined ? '—' : `${(v as number).toFixed(2)}`) },
-      { id: 'bo', label: 'Brownouts', value: (l) => l.power.brownoutCount, onClick: (l) => jumpTo(l, l.power.findings.find((f) => f.severity === 'error')?.t) },
+      {
+        id: 'bo',
+        label: 'Brownouts',
+        value: (l) => l.power.brownoutCount,
+        onClick: (l) => jumpTo(l, l.power.findings.find((f) => f.severity === 'error')?.t),
+        bad: (v) => typeof v === 'number' && v > 0,
+      },
       {
         id: 'peak',
         label: 'Peak A',
@@ -94,6 +104,7 @@ export function ComparePanel({ id }: { id: string }) {
         label: 'Errors',
         value: (l) => l.console.filter((c) => c.severity === 'error').length,
         onClick: (l) => jumpTo(l, l.console.find((c) => c.severity === 'error')?.t),
+        bad: (v) => typeof v === 'number' && v > 0,
       },
       {
         id: 'patherr',
@@ -124,7 +135,7 @@ export function ComparePanel({ id }: { id: string }) {
     }
     return base;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settings.keys, settings.phase, fields, tick]);
+  }, [settings.keys, settings.phase, fields, tick, threshold]);
 
   const rows = useMemo(() => {
     const r = logs.map((log) => ({ log, values: cols.map((c) => c.value(log)) }));
@@ -198,7 +209,7 @@ export function ComparePanel({ id }: { id: string }) {
                     {logs[0]?.id === log.id ? <Icon name="starFilled" size={10} className="primary-star" /> : null}
                   </td>
                   {cols.map((c, i) => (
-                    <td key={c.id} className={`mono${c.onClick ? ' link' : ''}`} onClick={() => c.onClick?.(log)}>
+                    <td key={c.id} className={`mono${c.onClick ? ' link' : ''}${c.bad?.(values[i]) ? ' bad' : ''}`} onClick={() => c.onClick?.(log)}>
                       {c.format ? c.format(values[i]) : values[i] === undefined ? '—' : String(values[i])}
                     </td>
                   ))}

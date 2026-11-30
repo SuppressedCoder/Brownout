@@ -2,6 +2,7 @@ import { gridStore } from './lib/panelLinks';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import 'dockview-react/dist/styles/dockview.css';
+import '@fontsource-variable/inter';
 import './styles.css';
 import { App } from './App';
 import { timeStore, timeBounds } from './state/time';

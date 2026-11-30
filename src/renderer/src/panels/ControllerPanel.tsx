@@ -153,11 +153,11 @@ function drawControllers(dc: DrawContext, id: string) {
     else drawPad(ctx, pal, st, PAD_MAPS[layout], log.color, x0 + 8, y0 + 6, cellW - 16, cellH - cap - 8);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.fillStyle = log.color;
     ctx.fillText(log.name, x0 + cellW / 2, y0 + cellH - cap + 2);
     ctx.fillStyle = pal.fg2;
-    ctx.font = '10px sans-serif';
+    ctx.font = '10px "Inter Variable", sans-serif';
     ctx.fillText(st.name ?? `controller ${settings.index}`, x0 + cellW / 2, y0 + cellH - cap + 16, cellW - 12);
     ctx.restore();
   });
@@ -276,7 +276,7 @@ function drawPad(ctx: CanvasRenderingContext2D, pal: Palette, st: PadState, map:
     ctx.stroke();
     if (s > 110) {
       ctx.fillStyle = on(n) ? pal.bg : pal.fg2;
-      ctx.font = `${Math.round(r * 1.05)}px sans-serif`;
+      ctx.font = `${Math.round(r * 1.05)}px "Inter Variable", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(caption.length > 1 ? caption[0] : caption, cx, cy + 0.5);
