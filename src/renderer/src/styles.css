@@ -181,7 +181,6 @@ code {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--on-accent);
-  font-weight: 600;
 }
 .tool-btn.danger {
   color: var(--err);
@@ -233,18 +232,29 @@ code {
   border-radius: 0;
   padding: 3px 11px;
   color: var(--fg2);
+  /* every segment as wide as its bold label, so lighting one never moves the others */
+  min-width: 66px;
+  justify-content: center;
 }
 .view-switch .tool-btn + .tool-btn {
   border-left: 1px solid var(--line);
 }
 .view-switch .tool-btn.active {
   color: var(--on-accent);
+  font-weight: 600;
 }
 .view-switch .tool-btn .icon {
   display: none;
 }
 .header.compact .view-switch .hdr-text {
   display: inline;
+}
+/* Panels-only header controls in the other views: they keep their room so nothing else moves */
+.hidden-slot {
+  visibility: hidden;
+}
+.ov-menu .hidden-slot {
+  display: none;
 }
 
 /* Panels */
@@ -423,7 +433,6 @@ code {
 .rs-tab.active {
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 600;
 }
 .rs-body {
   flex: 1;

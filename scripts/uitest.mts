@@ -1069,7 +1069,8 @@ async function main() {
   check('the Power button opens the Power view with the power report', (await page.locator('[data-testid=power-view] .power-panel').count()) === 1);
   check(
     '...the panel grid steps aside, and Add panel with it',
-    !(await page.locator('.grid-wrap').isVisible()) && (await page.locator('[data-testid=add-panel]').count()) === 0,
+    // Add panel keeps its room (hidden) so the header does not shift, but it can't be seen or clicked
+    !(await page.locator('.grid-wrap').isVisible()) && !(await page.locator('[data-testid=add-panel]').isVisible()),
   );
   check(
     '...and a battery graph sits above the report',
@@ -2361,9 +2362,19 @@ async function main() {
   await page.screenshot({ path: resolve(outDir, 'ui-replay.png') });
 
   console.log('Video review');
+  const switchAt = () => page.locator('[data-testid=view-panels]').boundingBox();
+  const switchInPanels = await switchAt();
   await page.keyboard.press('Control+2');
   await page.waitForSelector('[data-testid=video-review]');
   await page.waitForTimeout(600);
+  {
+    const switchInVideo = await switchAt();
+    check(
+      'the view switch stays put when the view changes (the Panels-only controls sit left of it)',
+      !!switchInPanels && !!switchInVideo && Math.abs(switchInPanels.x - switchInVideo.x) < 1,
+      JSON.stringify({ switchInPanels, switchInVideo }),
+    );
+  }
   {
     const vb = await page.locator('[data-view-panel="view:video"]').boundingBox();
     const fb = await page.locator('[data-view-panel="view:field"]').boundingBox();
