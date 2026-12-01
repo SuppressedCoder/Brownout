@@ -995,14 +995,16 @@ async function main() {
       const fill = (await page.evaluate(`(() => {
         const list = document.querySelector('[data-panel="${gid}"] .field-strip .flist');
         const shown = [...list.querySelectorAll(':scope > [data-testid=fchip]')].filter((c) => c.style.display !== 'none');
-        return { shown: shown.length, gap: list.getBoundingClientRect().right - shown[shown.length - 1].getBoundingClientRect().right };
-      })()`)) as { shown: number; gap: number };
+        const more = list.querySelector('[data-testid=strip-more]').getBoundingClientRect();
+        return { shown: shown.length, gap: more.left - shown[shown.length - 1].getBoundingClientRect().right, inside: more.right <= list.getBoundingClientRect().right + 0.5 };
+      })()`)) as { shown: number; gap: number; inside: boolean };
       check(
-        'a strip with more fields than fit stays one row, fills it without a gap, and says how many are left',
+        'a strip with more fields than fit stays one row, and "+N more" follows the last chip with no gap',
         ((await strip.evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 32 &&
           /^\+\d+ more$/.test(label) &&
           Number(label.slice(1).split(' ')[0]) === 12 - fill.shown &&
-          fill.gap < 105,
+          fill.gap <= 6 &&
+          fill.inside,
         `${label} | ${JSON.stringify(fill)}`,
       );
       await more.click();

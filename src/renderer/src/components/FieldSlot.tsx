@@ -479,7 +479,8 @@ export function FieldList({
   panel,
   className = '',
   lead,
-  onOverflow,
+  onMore,
+  moreOn,
   vertical,
 }: {
   items: FieldListItem[];
@@ -498,7 +499,10 @@ export function FieldList({
   /** Chips shown first that are not part of the list (the 2D field's robot, path and cameras); they wrap with it. */
   lead?: ReactNode;
   /** Keep the chips on one row; called with how many fields (and whether + Field) the row cuts off. */
-  onOverflow?: (hiddenFields: number, addHidden: boolean) => void;
+  /** Keep the chips on one row; what doesn't fit goes behind "+N more", right after the last chip, which calls this. */
+  onMore?: () => void;
+  /** "+N more" is lit (what it opens is open). */
+  moreOn?: boolean;
   /** One chip per line (the panel's options sheet): drops land above or below a chip. */
   vertical?: boolean;
 }) {
@@ -517,40 +521,41 @@ export function FieldList({
   useEffect(() => {
     if (fit === null) setOver(null);
   }, [fit]);
-  // one row: count what the row leaves out
-  const overflowRef = useRef(onOverflow);
-  overflowRef.current = onOverflow;
-  const lastOverflow = useRef('');
+  // one row: what doesn't fit leaves the row, and "+N more" follows the last chip that stays
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [cut, setCut] = useState<{ fields: number } | null>(null);
   useLayoutEffect(() => {
     const el = rootRef.current;
-    if (!el || !overflowRef.current) return;
+    if (!el || !onMore) return;
     const measure = () => {
       const chips = [...el.querySelectorAll<HTMLElement>(':scope > [data-testid=fchip], :scope > [data-testid=fchip-auto]')];
       const add = addRef.current;
+      const more = moreRef.current;
       for (const c of [...chips, add]) if (c) ((c.style.display = ''), (c.style.maxWidth = ''));
+      if (more) more.style.display = 'none';
       const right = el.getBoundingClientRect().right + 0.5;
-      let hidden = 0;
-      let addHidden = false;
+      let next: { fields: number } | null = null;
       if (add && add.getBoundingClientRect().right > right) {
-        // the row is full: chips that fit stay; the first that doesn't is shortened (its name loses the
-        // start of its folder first) if there is room for a useful part of it, and the rest leave the row,
-        // so there is never an empty gap. While typing, + Field keeps its place at the end.
-        const limit = typing ? right - add.offsetWidth - 4 : right;
-        let cut = false;
+        // The row is full. Chips that fit stay; the first that doesn't is shortened (its name loses the
+        // start of its folder first) if there is room for a useful part of it, and the rest leave the row.
+        // "+N more" comes right after, so the row never has an empty gap in it. While typing, + Field
+        // keeps its place too.
+        if (more) more.style.display = '';
+        const reserve = (more ? more.offsetWidth + 4 : 0) + (typing ? add.offsetWidth + 4 : 0);
+        const limit = right - reserve;
+        let hidden = 0;
+        let cutting = false;
         for (const c of chips) {
           const r = c.getBoundingClientRect();
-          if (!cut && r.right <= limit) continue;
-          if (!cut && limit - r.left >= MIN_CHIP) c.style.maxWidth = `${Math.floor(limit - r.left)}px`;
+          if (!cutting && r.right <= limit) continue;
+          if (!cutting && limit - r.left >= MIN_CHIP) c.style.maxWidth = `${Math.floor(limit - r.left)}px`;
           else ((c.style.display = 'none'), hidden++);
-          cut = true;
+          cutting = true;
         }
-        if (!typing) ((add.style.display = 'none'), (addHidden = true));
+        if (!typing) add.style.display = 'none';
+        next = { fields: hidden };
       }
-      const sig = `${hidden}|${addHidden}`;
-      if (sig !== lastOverflow.current) {
-        lastOverflow.current = sig;
-        overflowRef.current?.(hidden, addHidden);
-      }
+      setCut((cur) => (cur?.fields === next?.fields ? cur : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -620,7 +625,7 @@ export function FieldList({
   return (
     <div
       ref={rootRef}
-      className={`flist${fit === 'ok' ? ' lit' : ''}${onOverflow ? ' one-row' : ''}${vertical ? ' column' : ''} ${className}`}
+      className={`flist${fit === 'ok' ? ' lit' : ''}${onMore ? ' one-row' : ''}${vertical ? ' column' : ''} ${className}`}
       data-testid={testId}
       onDragEnter={(e) => dragOver(e, items.length, 'add')}
       onDragOver={(e) => dragOver(e, items.length, 'add')}
@@ -706,6 +711,18 @@ export function FieldList({
           </>
         )}
       </span>
+      {onMore && (
+        <button
+          ref={moreRef}
+          className={`chip strip-more${moreOn ? ' on' : ''}`}
+          style={{ display: cut ? undefined : 'none' }}
+          onClick={onMore}
+          title="Show all of this panel's fields as a list, with its options"
+          data-testid="strip-more"
+        >
+          {cut && cut.fields > 0 ? `+${cut.fields} more` : 'All fields'}
+        </button>
+      )}
       {reason && <span className="fslot-tip in-list">{reason}</span>}
     </div>
   );

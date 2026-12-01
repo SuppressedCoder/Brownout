@@ -6,7 +6,7 @@
  * its line and axis), beside one to add it there, on + Field to add it at
  * the end; or click + Field and type.
  */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useStore } from '../state/store';
 import {
   panelStore,
@@ -221,7 +221,6 @@ export function openPanelSheet(id: string): void {
 export function PanelFieldStrip({ id }: { id: string }) {
   const model = useStripModel(id);
   const hidden = useStripHidden(id);
-  const [cut, setCut] = useState<{ fields: number; add: boolean }>({ fields: 0, add: false });
   const sheetOpen = useStore(uiStore, (u) => u.panelSheetFor === id);
   if (!model || hidden) return null;
   const { edit, items, auto, s } = model;
@@ -241,7 +240,6 @@ export function PanelFieldStrip({ id }: { id: string }) {
     );
   }
 
-  const more = cut.fields > 0 || cut.add;
   return (
     <StripRow>
       <FieldList
@@ -252,19 +250,10 @@ export function PanelFieldStrip({ id }: { id: string }) {
         onReplace={edit.replace}
         onRemove={edit.remove}
         testId="strip-list"
-        onOverflow={(fields, add) => setCut({ fields, add })}
+        onMore={() => openPanelSheet(id)}
+        moreOn={sheetOpen}
         lead={auto.length > 0 && <AutoChips keys={auto} id={id} />}
       />
-      {more && (
-        <button
-          className={`chip strip-more${sheetOpen ? ' on' : ''}`}
-          onClick={() => openPanelSheet(id)}
-          title="Show all of this panel's fields as a list, with its options"
-          data-testid="strip-more"
-        >
-          {cut.fields > 0 ? `+${cut.fields} more` : 'All fields'}
-        </button>
-      )}
     </StripRow>
   );
 }
