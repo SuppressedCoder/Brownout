@@ -4,12 +4,11 @@
  * NT:/SmartDashboard/Scheduler/Names), or one true/false field per command
  * (see core/commands.ts). With several logs each row has one lane per log.
  *
- * What runs at the cursor is meant to be seen at a glance: its row is tinted
- * in the log's color with a bar at its left edge, its name is bold, and the
- * time column says how long the current run has been going. A command that
- * just started flashes its row (fading over FLASH seconds of log time), so
- * during playback the one that went off stands out. Runs not at the cursor
- * are dimmed.
+ * What runs at the cursor is seen at a glance without shouting: a faint
+ * tint in the log's color, a thin bar at its left edge, a semibold name (same
+ * size, so nothing shifts) and how long the current run has been going. A
+ * command that just started glows briefly in its name cell (fading over FLASH
+ * seconds of log time). Runs not at the cursor are dimmed.
  *
  * Interaction: hovering a row highlights it and outlines the run under the
  * mouse; clicking a run jumps to its start; clicking a name jumps to that
@@ -377,12 +376,9 @@ function drawCommands(dc: DrawContext, id: string, hoverStore: Store<Hover>) {
       ctx.fillStyle = pal.hoverBg;
       ctx.fillRect(0, y, width, lay.rowH);
     }
+    // quiet on purpose: several commands run at once, and a loud fill on each buried the runs themselves
     if (on) {
-      ctx.fillStyle = withAlpha(on.log.color, 0.16);
-      ctx.fillRect(0, y, width, lay.rowH);
-    }
-    if (flash > 0) {
-      ctx.fillStyle = withAlpha(flashColor, 0.42 * flash);
+      ctx.fillStyle = withAlpha(on.log.color, 0.07);
       ctx.fillRect(0, y, width, lay.rowH);
     }
 
@@ -416,24 +412,26 @@ function drawCommands(dc: DrawContext, id: string, hoverStore: Store<Hover>) {
       ctx.fillRect(0, y, LABEL_W - 4, lay.rowH);
     }
     if (on) {
-      ctx.fillStyle = withAlpha(on.log.color, 0.24);
+      ctx.fillStyle = withAlpha(on.log.color, 0.1);
       ctx.fillRect(0, y, LABEL_W - 4, lay.rowH);
       ctx.fillStyle = on.log.color;
-      ctx.fillRect(0, y, 4, lay.rowH);
+      ctx.fillRect(0, y, 3, lay.rowH);
     }
+    // a command that just started: its name cell glows briefly in the log's color, then settles
     if (flash > 0) {
-      ctx.fillStyle = withAlpha(flashColor, 0.5 * flash);
+      ctx.fillStyle = withAlpha(flashColor, 0.22 * flash);
       ctx.fillRect(0, y, LABEL_W - 4, lay.rowH);
     }
     const primary = states.map((s) => s.row).find(Boolean);
     const stat =
       on && cur !== null ? `running ${duration(cur - (on.run!.start + on.log.offset))}` : primary ? `${duration(primary.total)} · ${primary.runs.length}×` : '';
-    ctx.font = on ? 'bold 10px ui-monospace, Menlo, monospace' : '10px ui-monospace, Menlo, monospace';
+    ctx.font = '10px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.fillStyle = on ? pal.strong : pal.fg2;
     ctx.fillText(stat, LABEL_W - 10, y + lay.rowH / 2);
     const statW = ctx.measureText(stat).width;
-    ctx.font = on ? 'bold 12px "Inter Variable", sans-serif' : '11px "Inter Variable", sans-serif';
+    // the same size either way, so names never shift as commands start and stop
+    ctx.font = on ? '600 11px "Inter Variable", sans-serif' : '11px "Inter Variable", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = on ? pal.strong : pal.fg;
     ctx.fillText(fitText(ctx, name, LABEL_W - 28 - statW), 12, y + lay.rowH / 2);

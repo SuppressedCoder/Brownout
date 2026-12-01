@@ -99,7 +99,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 ### 2.7 See what the robot code was doing (the Commands panel)
 
 1. **Add panel**, Commands.
-2. Every command that ran is a row; each run is a bar on that row, one lane per log. Hover a bar for its start and length; **click it to go there**. Commands running at the cursor light up (tinted row, bold name, how long it has run), and one that just started flashes. **Click a name** to go to that command's next run (Shift+click: the one before).
+2. Every command that ran is a row; each run is a bar on that row, one lane per log. Hover a bar for its start and length; **click it to go there**. Commands running at the cursor are marked (a faint tint, a bar at the left edge, a semibold name, how long it has run), and one that just started glows briefly. **Click a name** to go to that command's next run (Shift+click: the one before).
 3. **No commands shown?** The robot code must record them. Section 8, Commands has the two ways, with code. You never add fields to this panel by hand: it finds the command list itself. The field box under its tab is only for a log that keeps the list under an unusual name.
 
 ### 2.8 Check the driver's inputs (the Controller panel)
@@ -338,8 +338,8 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **Name your commands** (`.withName("IntakeNote")`), or rows read `SequentialCommandGroup` and `FunctionalCommand`. The scheduler only lists top-level commands: a command inside a group shows as its group.
 - **Use:**
   - one row per command, one lane per log; each bar is one run. Hover for details; **click a bar to go to its start**;
-  - **what runs at the cursor stands out:** its row is tinted in the log's color with a bar at its left edge, its name is bold, its run is outlined, and it says how long the run has been going ("running 2.4 s"). Everything else is dimmed;
-  - **a command that just started flashes** its row for about three quarters of a second (of log time), so during playback you see which one went off;
+  - **what runs at the cursor stands out:** its row gets a faint tint in the log's color and a bar at its left edge, its name turns semibold, its run is outlined, and it says how long the run has been going ("running 2.4 s"). Everything else is dimmed;
+  - **a command that just started glows** in its name cell for about three quarters of a second (of log time), so during playback you see which one went off;
   - **click a command's name to go to its next run**, Shift+click for the one before. Hovering a row highlights it;
   - each command's total time and run count, when it is not running;
   - **Filter commands** in the toolbar keeps only the commands whose names contain what you type;

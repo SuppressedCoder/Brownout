@@ -221,7 +221,8 @@ code {
 }
 
 /* the view switch: one segmented control with words (Panels, Video, Power, Robot), the lit one filled */
-.view-switch {
+/* .tool-group sets a gap later in this file; this must win, or the segments float apart */
+.tool-group.view-switch {
   gap: 0;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -242,6 +243,12 @@ code {
 .view-switch .tool-btn.active {
   color: var(--on-accent);
   font-weight: 600;
+}
+/* hovering a segment brightens its label only: a filled hover read as a second lit segment,
+   and Chromium keeps :hover on the segment under a still pointer after the view changes */
+.view-switch .tool-btn:not(.active):hover {
+  background: transparent;
+  color: var(--fg);
 }
 .view-switch .tool-btn .icon {
   display: none;
