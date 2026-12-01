@@ -1319,7 +1319,8 @@ async function main() {
   await page.locator('[data-testid=setup-tab-robot]').click();
   check(
     'Robot setup, Robot tab: one line per setting, like the Field tab',
-    (await page.locator('[data-testid=robot-section] .setup-line').count()) === 4 &&
+    (await page.locator('[data-testid=robot-section] .setup-line').count()) === 6 &&
+      (await page.locator('[data-testid=controller-layout]').inputValue()) === 'auto' &&
       ((await page
         .locator('[data-testid=robot-section] .setup-line')
         .first()
@@ -1674,6 +1675,45 @@ async function main() {
         .evaluateAll((els) => els.map((e) => (e as unknown as { value: string }).value))
     ).includes('auto'),
   );
+  {
+    // one log, the panel maximized: room for a callout beside every control
+    await page.locator('.controller-panel').first().hover();
+    await page.locator('.panel-frame:has(.controller-panel) [data-testid=panel-maximize]').first().click();
+    const pid = await state<string>(page, `Object.keys(s.panelStore.get().panels).find((k) => s.panelStore.get().panels[k].type === 'controller')`);
+    const logId = await state<string>(page, 's.sessionStore.get().logs[0].id');
+    await page.evaluate(
+      `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(pid)}]: { ...st.panels[${JSON.stringify(pid)}], source: ${JSON.stringify(logId)} } } })); })()`,
+    );
+    await page.evaluate(`window.__brownout.timeStore.set({ cursor: 61.3 })`);
+    await page.waitForTimeout(500);
+    type Callout = { id: string; name: string; x: number; y: number };
+    const calls = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
+    check(
+      'with room, every control of the pad gets a labelled callout',
+      calls.length === 16 && calls.some((c) => c.name === 'A') && calls.some((c) => c.id === 'ls') && calls.some((c) => c.id === 'lt'),
+      JSON.stringify(calls.map((c) => c.id)),
+    );
+    const south = calls.find((c) => c.id === 'south');
+    const host = await page.locator('.controller-panel .canvas-host').first().boundingBox();
+    if (south && host) {
+      await page.mouse.dblclick(host.x + south.x, host.y + south.y);
+      await page.waitForSelector('.dialog-input');
+      await page.locator('.dialog-input').fill('Intake');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(400);
+    }
+    const labels = await state<Record<string, string>>(
+      page,
+      `(() => { const l = s.sessionStore.get().logs[0]; const p = s.profileStore.get().profiles.find((x) => x.id === l.profileId) ?? s.profileStore.get().profiles[0]; return p ? p.controllerLabels : {}; })()`,
+    );
+    check('double-clicking a callout names what that button does, in the robot profile', labels.south === 'Intake', JSON.stringify(labels));
+    await page.screenshot({ path: resolve(outDir, 'ui-controller-callouts.png') });
+    await page.evaluate(
+      `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(pid)}]: { ...st.panels[${JSON.stringify(pid)}], source: 'all' } } })); })()`,
+    );
+    await page.keyboard.press('Control+Enter');
+    await page.waitForTimeout(300);
+  }
   await page.evaluate(`window.__brownout.timeStore.set({ cursor: 61.3 })`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(outDir, 'ui-controller.png') });

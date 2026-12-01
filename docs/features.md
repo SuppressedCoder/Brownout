@@ -332,7 +332,9 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **PlayStation:** D-pad and the symbol buttons high, both sticks low side by side, the touchpad between Create and Options, the PS button between the sticks, L1 / R1 and L2 / R2 on top;
   - **plain list:** numbered buttons and axis bars, for flight sticks and button boards.
   - A pressed button, bumper or D-pad direction fills with the log's color, a trigger fills from the bottom as it is pulled, and a stick's cap moves the way the stick is pushed (with a line from the center) and fills while it is clicked in.
-  - **Layout** is **From its name** by default: the name the Driver Station reports picks the drawing ("Controller (Xbox ...)" and other XInput pads draw as Xbox, "Wireless Controller" and DualSense as PlayStation, anything else as the list). Pick Xbox, PlayStation or Plain list to set it by hand; it is saved in the robot profile.
+  - **Callouts:** when the panel has room (one log, or the panel maximized), every control gets a label beside the pad joined to it by a line, like a printed control chart: the control's name, or what it does once you name it, with its live value (trigger percent, stick x and y). A pressed control's label and line light up in the log's color.
+  - **Name what a button does:** double-click its label and type "Intake", "Shoot", "Climb up"; the label shows that name with the button under it. Names are saved in the robot profile, so every log of that robot shows them; empty puts the button name back. Robot setup, Robot tab, **Driver controller** shows how many are named, with Clear.
+  - **Layout** is **From its name** by default: the name the Driver Station reports picks the drawing ("Controller (Xbox ...)" and other XInput pads draw as Xbox, "Wireless Controller" and DualSense as PlayStation, anything else as the list). Pick Xbox, PlayStation or Plain list to set it by hand (here or in Robot setup, Robot tab); it is saved in the robot profile.
 
 ### Commands
 

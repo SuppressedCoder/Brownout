@@ -29,6 +29,7 @@ export function Help() {
     ['Timeline: double-click', 'Show everything the timeline covers'],
     ['Timeline: drag / double-click its top edge', 'Resize / automatic height'],
     ['Timeline: Alt+click a track label', 'Remove that track (or all bookmarks)'],
+    ['Controller: double-click a label beside the pad', 'Name what that button does (Intake, Shoot); saved in the robot profile'],
     ['Timeline: hover an event badge', 'List every event in it (time, kind, message); the number on a badge is how many it holds'],
     ['Transport: click “t =”', 'Type a time to jump to'],
     ['Graph: wheel', moveTime ? 'Zoom time; Ctrl+wheel zooms the value axis' : 'Zoom the value axis around the pointer'],

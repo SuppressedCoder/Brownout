@@ -16,6 +16,7 @@ import { videoStore } from './state/videos';
 import { seekStats, chaseSeek } from './lib/videoSeek';
 import { powerGraphStore } from './panels/PowerGraph';
 import { timelineEvents } from './components/Timeline';
+import { controllerCallouts } from './panels/ControllerPanel';
 
 // Handle for the UI test script and for poking at state from DevTools.
 (window as unknown as { __brownout: unknown }).__brownout = {
@@ -38,6 +39,8 @@ import { timelineEvents } from './components/Timeline';
   powerGraphStore,
   /** The timeline's events lane as last drawn: badges, what each holds, the open readout. */
   timelineEvents,
+  /** The callouts a controller panel drew last: control id, name and the label's center. */
+  controllerCallouts,
 };
 
 createRoot(document.getElementById('root')!).render(

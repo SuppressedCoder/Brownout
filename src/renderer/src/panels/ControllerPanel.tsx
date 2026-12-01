@@ -19,6 +19,7 @@ import { T, xboxLetterColor, type Palette } from '../lib/theme';
 import { withAlpha, inkOn } from '../lib/colors';
 import { Toolbar, ToolSelect, ToolGroup } from '../components/Toolbar';
 import { GuideLink } from '../components/Guide';
+import { askText } from '../state/ui';
 
 const keyCache = new WeakMap<FieldInfo[], Map<number, ControllerKeys | null>>();
 function keysFor(log: LogEntry, index: number): ControllerKeys | null {
@@ -101,7 +102,7 @@ export function ControllerPanel({ id }: { id: string }) {
           title="Which log(s) to show"
         />
       </Toolbar>
-      <div className="canvas-host">
+      <div className="canvas-host" onDoubleClick={(e) => void nameControl(id, e)} title="Double-click a label to name what that control does">
         <canvas ref={ref} />
         {logs.length > 0 && !found && (
           <div className="panel-placeholder">
@@ -116,6 +117,28 @@ export function ControllerPanel({ id }: { id: string }) {
   );
 }
 
+/** Double-click on a callout: ask what that control does, and save it in the robot profile (empty clears it). */
+async function nameControl(panelId: string, e: React.MouseEvent<HTMLDivElement>) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - r.left;
+  const y = e.clientY - r.top;
+  const hit = (calloutHits.get(panelId) ?? []).find((h) => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h);
+  if (!hit) return;
+  const profile = profileById(hit.profileId);
+  const v = await askText({
+    title: `What does ${hit.name} do?`,
+    label: `Name for ${hit.name} (saved for ${profile.name})`,
+    initial: profile.controllerLabels[hit.id] ?? '',
+    placeholder: 'e.g. Intake, Shoot, Climb up. Leave empty for the button name.',
+    confirmLabel: 'Save',
+  });
+  if (v === null) return;
+  const labels = { ...profileById(hit.profileId).controllerLabels };
+  if (v.trim()) labels[hit.id] = v.trim().slice(0, 40);
+  else delete labels[hit.id];
+  updateProfile(hit.profileId, { controllerLabels: labels });
+}
+
 function drawControllers(dc: DrawContext, id: string) {
   const { ctx, width, height } = dc;
   const pal = T();
@@ -128,32 +151,50 @@ function drawControllers(dc: DrawContext, id: string) {
   if (!logs.length) return;
   const tCursor = time.hover ?? time.cursor ?? time.view[1];
 
-  // the grid of cells that keeps each drawing largest (a pad is about 1.25 : 1)
-  let best = { cols: 1, score: 0 };
-  for (let cols = 1; cols <= logs.length; cols++) {
-    const rows = Math.ceil(logs.length / cols);
-    const score = Math.min(width / cols / 1.25, height / rows);
-    if (score > best.score) best = { cols, score };
-  }
-  const cols = best.cols;
+  // the grid of cells that keeps each drawing largest (a pad is about 1.25 : 1); with room, every
+  // control gets a labelled callout beside the pad, which takes a column on each side
+  const cap = 30;
+  const rowsNeeded = 9;
+  const fit = (callouts: boolean) => {
+    let best = { cols: 1, s: 0 };
+    for (let cols = 1; cols <= logs.length; cols++) {
+      const rows = Math.ceil(logs.length / cols);
+      const cw = width / cols - 16 - (callouts ? 2 * (CALLOUT_W + CALLOUT_GAP) : 0);
+      const ch = height / rows - cap - 14;
+      if (callouts && ch < rowsNeeded * 24) continue;
+      const sc = Math.min(cw / PAD_W, ch / PAD_H);
+      if (sc > best.s) best = { cols, s: sc };
+    }
+    return best;
+  };
+  const withCallouts = fit(true);
+  const callouts = withCallouts.s * PAD_W >= 170;
+  const cols = callouts ? withCallouts.cols : fit(false).cols;
   const rows = Math.ceil(logs.length / cols);
   const cellW = width / cols;
   const cellH = height / rows;
+  const hits: CalloutHit[] = [];
+  calloutHits.set(id, hits);
 
   logs.forEach((log, n) => {
     const keys = keysFor(log, settings.index)!;
     const st = stateAt(log, keys, tCursor - log.offset);
-    const chosen = profileById(log.profileId).controllerLayout;
+    const profile = profileById(log.profileId);
+    const chosen = profile.controllerLayout;
     const layout = chosen === 'auto' ? layoutFromName(st.name) : chosen;
     const x0 = (n % cols) * cellW;
     const y0 = Math.floor(n / cols) * cellH;
-    const cap = 30;
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, y0, cellW, cellH);
     ctx.clip();
     if (layout === 'list') drawList(ctx, pal, st, log.color, x0 + 10, y0 + 8, cellW - 20, cellH - cap - 12);
-    else drawPad(ctx, pal, st, layout, log.color, x0 + 8, y0 + 6, cellW - 16, cellH - cap - 8);
+    else {
+      const side = callouts ? CALLOUT_W + CALLOUT_GAP : 0;
+      drawPad(ctx, pal, st, layout, log.color, x0 + 8 + side, y0 + 6, cellW - 16 - 2 * side, cellH - cap - 8, (frame) => {
+        if (callouts) drawCallouts(ctx, pal, st, layout, log.color, frame, y0 + 6, y0 + cellH - cap - 4, profile.controllerLabels, hits, profile.id);
+      });
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     ctx.font = '11px "Inter Variable", sans-serif';
@@ -234,10 +275,11 @@ function drawPad(
   y: number,
   w: number,
   h: number,
-) {
+  underControls?: (frame: PadFrame) => void,
+): PadFrame | null {
   const map = PAD_MAPS[kind];
   const s = Math.min(w / PAD_W, h / PAD_H);
-  if (s * PAD_W < 90) return;
+  if (s * PAD_W < 90) return null;
   const ox = x + (w - s * PAD_W) / 2;
   const oy = y + (h - s * PAD_H) / 2 - PAD_TOP * s;
   const P = (u: number, v: number): [number, number] => [ox + u * s, oy + v * s];
@@ -302,11 +344,20 @@ function drawPad(
 
   // the body
   const body = outlinePath(kind, P);
-  ctx.fillStyle = pal.bg3;
+  const shade = ctx.createLinearGradient(0, P(0, 8)[1], 0, P(0, 112)[1]);
+  shade.addColorStop(0, pal.bg3);
+  shade.addColorStop(1, pal.bg2);
+  ctx.fillStyle = shade;
   ctx.fill(body);
   ctx.strokeStyle = line;
   ctx.lineWidth = 1.5;
   ctx.stroke(body);
+  // callout lines go here, so the buttons sit on top of them
+  if (underControls) {
+    ctx.save();
+    underControls({ P, s });
+    ctx.restore();
+  }
 
   // a stick: the well, and the cap pushed the way the stick is (lit while clicked in)
   const stick = (xi: number, yi: number, press: number, u: number, v: number) => {
@@ -332,11 +383,21 @@ function drawPad(
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(px, py, r * 0.62, 0, Math.PI * 2);
+    ctx.arc(px, py + 1, r * 0.66, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(px, py, r * 0.66, 0, Math.PI * 2);
     ctx.fillStyle = on(press) ? lit : pal.bg2;
     ctx.fill();
     ctx.strokeStyle = Math.hypot(dx, dy) > 0.05 ? lit : line;
     ctx.lineWidth = Math.max(1, 1.5 * s);
+    ctx.stroke();
+    // the cap's grip ring
+    ctx.beginPath();
+    ctx.arc(px, py, r * 0.42, 0, Math.PI * 2);
+    ctx.strokeStyle = on(press) ? withAlpha(pal.bg, 0.5) : withAlpha(pal.fg2, 0.45);
+    ctx.lineWidth = 1;
     ctx.stroke();
   };
 
@@ -412,6 +473,10 @@ function drawPad(
     const r = 6 * s;
     const pressed = on(n);
     ctx.beginPath();
+    ctx.arc(cx, cy + 1, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)';
+    ctx.fill();
+    ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = pressed ? lit : well;
     ctx.fill();
@@ -479,10 +544,10 @@ function drawPad(
     small(map.start, 110, 19, 3.5, 8); // Options
     dpad(36, 40);
     faces(124, 40);
-    stick(map.lx, map.ly, map.ls, 57, 64);
-    stick(map.rx, map.ry, map.rs, 103, 64);
+    stick(map.lx, map.ly, map.ls, 57, 68);
+    stick(map.rx, map.ry, map.rs, 103, 68);
     // PS button between the sticks
-    const [gx, gy] = P(80, 62);
+    const [gx, gy] = P(80, 66);
     ctx.beginPath();
     ctx.arc(gx, gy, 4 * s, 0, Math.PI * 2);
     ctx.fillStyle = on(map.guide) ? lit : well;
@@ -503,6 +568,224 @@ function drawPad(
     dpad(58, 64);
     stick(map.rx, map.ry, map.rs, 102, 64);
     faces(122, 40);
+  }
+  return { P, s };
+}
+
+/** Where drawPad put the pad: pad units to canvas pixels, and the scale. */
+interface PadFrame {
+  P: (u: number, v: number) => [number, number];
+  s: number;
+}
+
+/** One control on a pad, for its callout: where it is (pad units), its size, and how to read it. */
+interface Control {
+  /** Saved names are keyed by this (the same place on every pad: `south` is A or Cross). */
+  id: string;
+  name: string;
+  side: 'l' | 'r';
+  u: number;
+  v: number;
+  /** Radius (pad units) where the leader line stops. */
+  r: number;
+  /** Where the label's row wants to be (pad units, before rows are spread to fit). */
+  row: number;
+  /** The leader's elbow: this far (pad units) from the control along u, at the label's height. */
+  du: number;
+  read: (st: PadState) => { pressed: boolean; moved?: boolean; value?: string };
+}
+
+/**
+ * Every control of a pad with a callout. Rows and elbows are placed by hand for each pad so the
+ * leader lines run level through the gaps between controls and turn just beside their own one.
+ */
+function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
+  const map = PAD_MAPS[kind];
+  const ps = kind === 'playstation';
+  const button = (n: number | undefined) => (st: PadState) => ({ pressed: n !== undefined && !!st.buttons[n - 1] });
+  const trigger = (i: number) => (st: PadState) => {
+    let v = st.axes[i] ?? 0;
+    if (map.triggerBipolar) v = (v + 1) / 2;
+    v = Math.max(0, Math.min(1, v));
+    return { pressed: v > 0.5, moved: v > 0.02, value: `${Math.round(v * 100)}%` };
+  };
+  const stick = (xi: number, yi: number, press: number) => (st: PadState) => {
+    const x = st.axes[xi] ?? 0;
+    const y = st.axes[yi] ?? 0;
+    const f = (n: number) => `${n >= 0 ? '+' : '-'}${Math.abs(n).toFixed(2)}`;
+    return { pressed: !!st.buttons[press - 1], moved: Math.hypot(x, y) > 0.05, value: `x ${f(x)}  y ${f(y)}` };
+  };
+  const pov = (dx: number, dy: number) => (st: PadState) => ({
+    pressed: !!st.pov && ((dx !== 0 && st.pov.x === dx) || (dy !== 0 && st.pov.y === -dy)),
+  });
+  const c = (id: string, name: string, side: 'l' | 'r', u: number, v: number, r: number, row: number, du: number, read: Control['read']): Control => ({
+    id,
+    name,
+    side,
+    u,
+    v,
+    r,
+    row,
+    du,
+    read,
+  });
+  if (ps)
+    return [
+      c('lt', 'L2', 'l', 30, -6, 6, -10, -12, trigger(map.lt)),
+      c('lb', 'L1', 'l', 24, 6, 4, 4, -10, button(map.lb)),
+      c('back', 'Create', 'l', 50, 19, 4, 14, -10, button(map.back)),
+      c('up', 'D-pad up', 'l', 36, 28.5, 0.5, 25, -8, pov(0, -1)),
+      c('left', 'D-pad left', 'l', 24.5, 40, 0.5, 40, -6, pov(-1, 0)),
+      c('right', 'D-pad right', 'l', 47.5, 40, 0.5, 48, 6, pov(1, 0)),
+      c('down', 'D-pad down', 'l', 36, 51.5, 0.5, 58, -8, pov(0, 1)),
+      c('ls', 'Left stick', 'l', 57, 68, 11, 76, -17, stick(map.lx, map.ly, map.ls)),
+      c('guide', 'PS button', 'l', 80, 66, 4, 90, -10, button(map.guide)),
+      c('rt', 'R2', 'r', 130, -6, 6, -10, 12, trigger(map.rt)),
+      c('rb', 'R1', 'r', 136, 6, 4, 4, 10, button(map.rb)),
+      c('start', 'Options', 'r', 110, 19, 4, 12, 10, button(map.start)),
+      c('touchpad', 'Touchpad', 'r', 104, 24, 0.5, 21, 5, button(map.touchpad)),
+      c('north', map.face[3], 'r', 124, 40 - 10, 6, 30, 12, button(map.north)),
+      c('east', map.face[1], 'r', 134, 40, 6, 41, 8, button(map.east)),
+      c('south', map.face[0], 'r', 124, 50, 6, 54, 12, button(map.south)),
+      c('west', map.face[2], 'r', 114, 40, 6, 60, 0, button(map.west)),
+      c('rs', 'Right stick', 'r', 103, 68, 11, 80, 17, stick(map.rx, map.ry, map.rs)),
+    ];
+  return [
+    c('lt', 'LT', 'l', 30, -6, 6, -10, -12, trigger(map.lt)),
+    c('lb', 'LB', 'l', 24, 6, 4, 4, -10, button(map.lb)),
+    c('back', 'View', 'l', 68, 40, 4, 16, -8, button(map.back)),
+    c('ls', 'Left stick', 'l', 38, 40, 11, 30, -17, stick(map.lx, map.ly, map.ls)),
+    c('up', 'D-pad up', 'l', 58, 52.5, 0.5, 54, -10, pov(0, -1)),
+    c('left', 'D-pad left', 'l', 46.5, 64, 0.5, 66, -6, pov(-1, 0)),
+    c('down', 'D-pad down', 'l', 58, 75.5, 0.5, 80, -10, pov(0, 1)),
+    c('right', 'D-pad right', 'l', 69.5, 64, 0.5, 94, 0, pov(1, 0)),
+    c('rt', 'RT', 'r', 130, -6, 6, -10, 12, trigger(map.rt)),
+    c('rb', 'RB', 'r', 136, 6, 4, 4, 10, button(map.rb)),
+    c('start', 'Menu', 'r', 92, 40, 4, 12, 9, button(map.start)),
+    c('west', map.face[2], 'r', 112, 40, 6, 22, 0, button(map.west)),
+    c('north', map.face[3], 'r', 122, 30, 6, 31, 12, button(map.north)),
+    c('east', map.face[1], 'r', 132, 40, 6, 42, 8, button(map.east)),
+    c('south', map.face[0], 'r', 122, 50, 6, 56, 12, button(map.south)),
+    c('rs', 'Right stick', 'r', 102, 64, 11, 72, 17, stick(map.rx, map.ry, map.rs)),
+  ];
+}
+
+/** Width of a column of callouts beside the pad, and the room between it and the pad. */
+const CALLOUT_W = 150;
+const CALLOUT_GAP = 14;
+/** Least room between two label rows (px): a name and a value line. */
+const CALLOUT_ROW = 25;
+
+/** A callout's text box, for double-click renaming. */
+interface CalloutHit {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  id: string;
+  name: string;
+  profileId: string;
+}
+/** The callouts each controller panel drew last, by panel id. */
+const calloutHits = new Map<string, CalloutHit[]>();
+
+/** Exposed for the UI test: the callouts a panel drew last. */
+export function controllerCallouts(panelId: string): { id: string; name: string; x: number; y: number }[] {
+  return (calloutHits.get(panelId) ?? []).map((h) => ({ id: h.id, name: h.name, x: h.x + h.w / 2, y: h.y + h.h / 2 }));
+}
+
+/** Rows at their wanted heights, pushed apart to at least `gap` and kept inside [lo, hi]. */
+function spreadRows(want: number[], gap: number, lo: number, hi: number): number[] {
+  const n = want.length;
+  const y = want.slice();
+  for (let i = 1; i < n; i++) y[i] = Math.max(y[i], y[i - 1] + gap);
+  // too low at the end: push the block back up, then keep the top inside
+  if (n && y[n - 1] > hi) {
+    y[n - 1] = hi;
+    for (let i = n - 2; i >= 0; i--) y[i] = Math.min(y[i], y[i + 1] - gap);
+  }
+  if (n && y[0] < lo) {
+    y[0] = lo;
+    for (let i = 1; i < n; i++) y[i] = Math.max(y[i], y[i - 1] + gap);
+  }
+  return y;
+}
+
+/**
+ * Labels round the pad, one per control, each joined to its control by a leader line: level from the
+ * label to an elbow beside the control, then straight to its edge (drawn under the buttons, like a
+ * printed control chart). The label is what the control does (its name from the robot profile, or the
+ * control's own name) and its value. A pressed control's label and line light up in the log's color.
+ */
+function drawCallouts(
+  ctx: CanvasRenderingContext2D,
+  pal: Palette,
+  st: PadState,
+  kind: 'xbox' | 'playstation',
+  color: string,
+  frame: PadFrame,
+  top: number,
+  bottom: number,
+  names: Record<string, string>,
+  hits: CalloutHit[],
+  profileId: string,
+) {
+  const { P, s } = frame;
+  const [padL] = P(0, 0);
+  const [padR] = P(PAD_W, 0);
+  const controls = controlsFor(kind);
+  for (const side of ['l', 'r'] as const) {
+    const list = controls.filter((c) => c.side === side).sort((a, b) => a.row - b.row);
+    const ys = spreadRows(
+      list.map((c) => P(0, c.row)[1]),
+      CALLOUT_ROW,
+      top + 10,
+      bottom - 10,
+    );
+    const textX = side === 'l' ? padL - CALLOUT_GAP : padR + CALLOUT_GAP;
+    list.forEach((c, i) => {
+      const y = ys[i];
+      const r = c.read(st);
+      const custom = names[c.id];
+      const title = custom ?? c.name;
+      const detail = [custom ? c.name : '', r.value ?? ''].filter(Boolean).join('  ');
+      const hot = r.pressed;
+      const active = hot || !!r.moved;
+      // the leader, under the buttons
+      const [ax, ay] = P(c.u, c.v);
+      const ex = ax + c.du * s;
+      const dx = ex - ax;
+      const dy = y - ay;
+      const len = Math.hypot(dx, dy);
+      const stop = c.r * s + 1;
+      const [tx, ty] = len > stop ? [ax + (dx / len) * stop, ay + (dy / len) * stop] : [ex, y];
+      ctx.strokeStyle = active ? color : withAlpha(pal.fg2, 0.6);
+      ctx.lineWidth = active ? 1.6 : 1;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(side === 'l' ? textX + 6 : textX - 6, y);
+      ctx.lineTo(ex, y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(tx, ty, active ? 2.2 : 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = active ? color : pal.fg2;
+      ctx.fill();
+      // the label
+      ctx.textAlign = side === 'l' ? 'right' : 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${custom || hot ? 600 : 500} 11px "Inter Variable", sans-serif`;
+      let tw = Math.min(CALLOUT_W - 8, ctx.measureText(title).width);
+      ctx.fillStyle = hot ? color : custom ? pal.strong : pal.fg;
+      ctx.fillText(title, textX, detail ? y - 6 : y, CALLOUT_W - 8);
+      if (detail) {
+        ctx.font = '10px "Inter Variable", sans-serif';
+        ctx.fillStyle = active ? color : pal.fg2;
+        ctx.fillText(detail, textX, y + 7, CALLOUT_W - 8);
+        tw = Math.max(tw, Math.min(CALLOUT_W - 8, ctx.measureText(detail).width));
+      }
+      hits.push({ x: (side === 'l' ? textX - tw : textX) - 3, y: y - CALLOUT_ROW / 2, w: tw + 6, h: CALLOUT_ROW, id: c.id, name: c.name, profileId });
+    });
   }
 }
 

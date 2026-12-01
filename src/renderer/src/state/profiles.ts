@@ -84,6 +84,8 @@ export interface RobotProfile {
   /** Extra parts drawn on the robot, bottom first. */
   layers: Layer[];
   controllerLayout: ControllerLayout;
+  /** What each control on the driver's pad does ("Intake", "Shoot"), by control id (`a`, `lb`, `lt`, `up`, `ls`, ...). */
+  controllerLabels: Record<string, string>;
 }
 
 export interface BatteryRecord {
@@ -127,6 +129,7 @@ export function blankProfile(name: string): RobotProfile {
     cameras: [],
     layers: [],
     controllerLayout: 'auto',
+    controllerLabels: {},
   };
 }
 
@@ -230,6 +233,11 @@ export function normalizeProfile(raw: unknown): RobotProfile | null {
     },
     cameras,
     layers,
+    controllerLabels: Object.fromEntries(
+      Object.entries(p.controllerLabels && typeof p.controllerLabels === 'object' ? p.controllerLabels : {})
+        .filter(([k, v]) => /^[a-z0-9]{1,12}$/.test(k) && typeof v === 'string' && v.trim())
+        .map(([k, v]) => [k, (v as string).trim().slice(0, 40)]),
+    ),
     controllerLayout: p.controllerLayout === 'xbox' || p.controllerLayout === 'playstation' || p.controllerLayout === 'list' ? p.controllerLayout : 'auto',
   };
 }

@@ -30,6 +30,7 @@ import { ROLE_LABELS, ROLE_GROUPS, roleTypes, type Role } from '@core/roles';
 import { FieldSlot } from './FieldSlot';
 import { Icon } from './Icon';
 import { shortKey } from '../lib/fields';
+import type { ControllerLayout } from '@core/controller';
 
 export async function exportProfile(p: RobotProfile): Promise<void> {
   await saveText(`${p.name.replace(/[^\w.-]+/g, '_')}.brownout-robot.json`, JSON.stringify({ brownoutRobotProfile: 1, profile: p }, null, 1), [
@@ -258,6 +259,44 @@ export function RobotSection({ profile }: { profile: RobotProfile }) {
               onCommit={(v) => updateProfile(profile.id, { swerve: { ...profile.swerve, maxSpeed: v !== null && v > 0 ? v : null } })}
             />
             m/s
+          </span>
+        </div>
+      </section>
+      <section className="setup-group">
+        <h4>Driver controller</h4>
+        <div
+          className="setup-line"
+          title="Which controller the Controller panel draws. From its name picks Xbox, PlayStation or the plain list from the name the Driver Station reports."
+        >
+          <span className="setup-line-label">Drawing</span>
+          <select
+            className="tool-select"
+            value={profile.controllerLayout}
+            onChange={(e) => updateProfile(profile.id, { controllerLayout: e.target.value as ControllerLayout })}
+            data-testid="controller-layout"
+          >
+            <option value="auto">From its name</option>
+            <option value="xbox">Xbox</option>
+            <option value="playstation">PlayStation</option>
+            <option value="list">Plain list</option>
+          </select>
+        </div>
+        <div
+          className="setup-line"
+          title="What each button, trigger and stick does, shown beside the pad in the Controller panel. Double-click a label there to name it."
+        >
+          <span className="setup-line-label">Button names</span>
+          <span className="setup-line-value">
+            <span className="setup-line-text" data-testid="controller-names">
+              {Object.keys(profile.controllerLabels).length
+                ? `${Object.keys(profile.controllerLabels).length} named`
+                : 'None yet: double-click a label on the Controller panel'}
+            </span>
+            {Object.keys(profile.controllerLabels).length > 0 && (
+              <button className="btn small" onClick={() => updateProfile(profile.id, { controllerLabels: {} })}>
+                Clear
+              </button>
+            )}
           </span>
         </div>
       </section>
