@@ -339,6 +339,22 @@ describe('power by subsystem', () => {
     expect(series!.current[UNASSIGNED][50]).toBeCloseTo(5, 6);
   });
 
+  it('splits each subsystem into its motors (each channel and each field)', () => {
+    const { report } = computeSubsystems(makeLog(), input);
+    const drive = report.stats.find((s) => s.id === 'drive')!;
+    expect(drive.motors!.map((m) => m.key).sort()).toEqual(['ch:0', 'ch:1']);
+    const sumWh = drive.motors!.reduce((a, m) => a + m.energyWh, 0);
+    expect(sumWh).toBeCloseTo(drive.energyWh, 6);
+    expect(drive.motors![0].avgCurrent).toBeCloseTo(10, 1);
+    expect(drive.motors![0].channel).toBeDefined();
+    const elev = report.stats.find((s) => s.id === 'elevator')!;
+    expect(elev.motors).toHaveLength(1);
+    expect(elev.motors![0]).toMatchObject({ key: '/Elevator/SupplyCurrentAmps', peakCurrent: 200 });
+    expect(elev.motors![0].share).toBeCloseTo(elev.share, 6);
+    // the motor drawing the most at the brownout
+    expect(report.brownouts[0].motorsAtDip![0]).toEqual({ id: 'elevator', key: '/Elevator/SupplyCurrentAmps', amps: 200 });
+  });
+
   it('names what was drawing at a brownout and at a dip', () => {
     const { report } = computeSubsystems(makeLog(), input);
     expect(report.brownouts).toHaveLength(1);

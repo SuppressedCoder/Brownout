@@ -5,7 +5,9 @@
  * current peak, and who was drawing at every voltage dip and brownout.
  *
  * Everything is resampled (zero-order hold) onto one time base, in raw log
- * seconds. Energy is E = sum(V * I * dt).
+ * seconds. Energy is E = sum(V * I * dt). Every source is also reported on its
+ * own (one motor: a logged current field or one PDH / PDP channel), so a
+ * subsystem's energy can be split into its motors.
  */
 import type { LogData, FieldInfo } from '../log';
 import { indexAtOrBefore } from '../log';
@@ -54,7 +56,30 @@ export interface SubsystemStat {
   peakVoltage?: number;
   /** Assigned sources that this log does not have. */
   missing: string[];
+  /** Each motor (source) of the subsystem on its own, largest energy first. Shares are of the whole total. */
+  motors?: MotorStat[];
 }
+
+/** One current source: a logged current field (`key` is the field) or a PDH / PDP channel (`key` is `ch:<n>`). */
+export interface MotorStat {
+  key: string;
+  /** The field key, or the channel number. */
+  channel?: number;
+  energyWh: number;
+  share: number;
+  avgCurrent: number;
+  peakCurrent: number;
+  peakT: number;
+}
+
+/** A motor's draw at one moment: subsystem id, motor key and amps. */
+export interface MotorDraw {
+  id: string;
+  key: string;
+  amps: number;
+}
+
+export const channelKey = (c: number) => `ch:${c}`;
 
 export interface BrownoutBreakdown {
   start: number;
@@ -66,6 +91,8 @@ export interface BrownoutBreakdown {
   /** Mean draw over the half second before the brownout started, largest first. */
   before: Draw[];
   totalAtDip?: number;
+  /** The motors drawing the most at the lowest-voltage instant, largest first (at most 5). */
+  motorsAtDip?: MotorDraw[];
 }
 
 export interface DipBreakdown {
@@ -204,15 +231,59 @@ export function computeSubsystems(log: LogData, input: SubsystemInput): { report
   const readers = sources.map((s) => s.fields.map((f) => holdReader(f.t, (i) => f.v[i], 0)));
   const num = (x: number) => (Number.isFinite(x) ? x : 0);
 
+  // Stats over the range
+  const i0 = Math.max(0, indexAtOrBefore(base, range[0]));
+  const i1 = Math.min(n - 1, Math.max(i0, indexAtOrBefore(base, range[1])));
+  // Each sample holds until the next one, the way NetworkTables logs values (only when they change)
+  // and the way every graph draws them.
+  const dts = new Float64Array(n);
+  for (let i = 0; i + 1 < n; i++) dts[i] = Math.max(0, base[i + 1] - base[i]);
+  // Seconds of each sample's hold during which the robot was enabled (all of it when not told)
+  const enabledDts = input.enabled && input.enabled.length ? overlapWith(base, input.enabled) : dts;
+
+  // Each motor on its own: channels first, then fields, per subsystem. Accumulated as the loop runs,
+  // so no per-motor series is kept.
+  const motorAcc = sources.map((s) => [
+    ...s.channels.map((c) => ({ key: channelKey(c), channel: c as number | undefined, e: 0, q: 0, peak: -Infinity, peakI: i0, now: 0 })),
+    ...s.def.fields
+      .filter((k) => !s.missing.includes(k))
+      .map((k) => ({ key: k, channel: undefined as number | undefined, e: 0, q: 0, peak: -Infinity, peakI: i0, now: 0 })),
+  ]);
+  let enabledDur = 0;
+  for (let i = i0; i <= i1; i++) enabledDur += enabledDts[i];
+
   let overCount = 0;
   for (let i = 0; i < n; i++) {
     const t = base[i];
     const arr = readCh ? readCh(t) : null;
+    const inRange = i >= i0 && i <= i1;
+    const vNow = inRange ? (readV ? readV(t) : NOMINAL_VOLTS) : NaN;
     let sum = 0;
     for (let s = 0; s < nSub; s++) {
       let a = 0;
-      if (arr) for (const c of sources[s].channels) a += num(arr[c]);
-      for (const r of readers[s]) a += num(r(t));
+      const acc = motorAcc[s];
+      let m = 0;
+      if (arr)
+        for (const c of sources[s].channels) {
+          const x = num(arr[c]);
+          a += x;
+          acc[m++].now = x;
+        }
+      else m += sources[s].channels.length;
+      for (const r of readers[s]) {
+        const x = num(r(t));
+        a += x;
+        acc[m++].now = x;
+      }
+      if (inRange)
+        for (const mo of acc) {
+          if (Number.isFinite(vNow)) mo.e += vNow * mo.now * dts[i];
+          mo.q += mo.now * enabledDts[i];
+          if (mo.now > mo.peak) {
+            mo.peak = mo.now;
+            mo.peakI = i;
+          }
+        }
       cur[s][i] = a;
       sum += a;
     }
@@ -227,22 +298,13 @@ export function computeSubsystems(log: LogData, input: SubsystemInput): { report
       un[i] = Math.max(0, tot - sum);
       if (sum > tot * 1.15 + 3) overCount++;
     }
-    if (volt && readV) volt[i] = readV(t);
+    if (volt && readV) volt[i] = Number.isFinite(vNow) ? vNow : readV(t);
   }
   if (overCount > n * 0.1)
     warnings.push(
       'The subsystems add up to more than the measured total current for much of the log. A motor may be assigned twice (once by channel and once by field), or a field may be stator current.',
     );
 
-  // Stats over the range
-  const i0 = Math.max(0, indexAtOrBefore(base, range[0]));
-  const i1 = Math.min(n - 1, Math.max(i0, indexAtOrBefore(base, range[1])));
-  // Each sample holds until the next one, the way NetworkTables logs values (only when they change)
-  // and the way every graph draws them.
-  const dts = new Float64Array(n);
-  for (let i = 0; i + 1 < n; i++) dts[i] = Math.max(0, base[i + 1] - base[i]);
-  // Seconds of each sample's hold during which the robot was enabled (all of it when not told)
-  const enabledDts = input.enabled && input.enabled.length ? overlapWith(base, input.enabled) : dts;
   const stat = (name: { id: string; name: string }, a: Float64Array, missing: string[]): SubsystemStat => {
     let e = 0;
     let q = 0;
@@ -277,6 +339,19 @@ export function computeSubsystems(log: LogData, input: SubsystemInput): { report
   report.totalEnergyWh = sumE;
   if (!volt) report.voltageAssumed = NOMINAL_VOLTS;
   for (const s of report.stats) s.share = sumE > 0 ? s.energyWh / sumE : 0;
+  report.stats.forEach((s, k) => {
+    s.motors = motorAcc[k]
+      .map((mo) => ({
+        key: mo.key,
+        channel: mo.channel,
+        energyWh: mo.e / 3600,
+        share: sumE > 0 ? mo.e / 3600 / sumE : 0,
+        avgCurrent: enabledDur > 0 ? mo.q / enabledDur : 0,
+        peakCurrent: Number.isFinite(mo.peak) ? mo.peak : 0,
+        peakT: base![mo.peakI],
+      }))
+      .sort((x, y) => y.energyWh - x.energyWh);
+  });
   if (report.unassigned) report.unassigned.share = sumE > 0 ? report.unassigned.energyWh / sumE : 0;
 
   // Who was drawing at an instant / over a window
@@ -299,6 +374,28 @@ export function computeSubsystems(log: LogData, input: SubsystemInput): { report
     return s / (ib - ia + 1);
   };
 
+  // every motor's current at one moment, largest first
+  const motorsAt = (t: number): MotorDraw[] => {
+    const out: MotorDraw[] = [];
+    let arr: number[] | null = null;
+    if (chs) {
+      const j = indexAtOrBefore(chs.t, t);
+      arr = j >= 0 ? (chs.v[j] as number[]) : null;
+    }
+    sources.forEach((s) => {
+      if (arr) for (const c of s.channels) out.push({ id: s.def.id, key: channelKey(c), amps: num(arr[c]) });
+      s.fields.forEach((f, k) => {
+        const j = indexAtOrBefore(f.t, t);
+        const key = s.def.fields.filter((x) => !s.missing.includes(x))[k];
+        out.push({ id: s.def.id, key, amps: j >= 0 ? num(f.v[j]) : 0 });
+      });
+    });
+    return out
+      .filter((d) => d.amps > 0.05)
+      .sort((x, y) => y.amps - x.amps)
+      .slice(0, 5);
+  };
+
   for (const b of input.brownouts) {
     if (b.end < range[0] || b.start > range[1]) continue;
     // lowest voltage from just before the flag to its end (the flag trails the dip)
@@ -316,6 +413,7 @@ export function computeSubsystems(log: LogData, input: SubsystemInput): { report
       atDip: ranked((a) => a[minI]),
       before: ranked((a) => meanOver(a, b.start - 0.5, b.start)),
       totalAtDip: total ? total[minI] : undefined,
+      motorsAtDip: motorsAt(base[minI]),
     });
   }
   for (const d of input.dips) {
