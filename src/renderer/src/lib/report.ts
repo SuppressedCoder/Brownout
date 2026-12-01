@@ -10,6 +10,8 @@ import { askChoice, toast } from '../state/ui';
 import { client } from '../worker/client';
 import { logWallClock } from './power';
 import { downloadText } from './persist';
+// the app's typeface, inlined so the report page matches the app and still fetches nothing
+import interWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline';
 
 /** Thin a series to about `buckets` low/high pairs, so dips survive. */
 export function thin(t: Float64Array, v: Float64Array, buckets = 360): { t: number[]; v: number[] } {
@@ -77,6 +79,7 @@ export async function reportInput(log: LogEntry): Promise<ReportInput> {
     when: logWallClock(log),
     generatedAt: Date.now(),
     appVersion: __APP_VERSION__,
+    font: interWoff2,
   };
 }
 

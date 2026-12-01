@@ -37,6 +37,8 @@ export interface ReportInput {
   when: number | null;
   generatedAt: number;
   appVersion: string;
+  /** The app's typeface as a `data:font/woff2;base64,` URL, so the page matches the app without fetching anything. */
+  font?: string;
 }
 
 const esc = (s: unknown) =>
@@ -78,7 +80,11 @@ function drawsText(draws: Draw[], names: Map<string, string>, top = 3): string {
   return list.map((d) => `${esc(d.id === UNASSIGNED ? 'Not assigned' : (names.get(d.id) ?? d.id))} ${d.amps.toFixed(0)} A`).join(', ');
 }
 
-const MODE_FILL: Record<string, string> = { auto: '#d9f0dd', teleop: '#dbe7fb', test: '#f3e3f7' };
+// as in the app, modes are greys (auto also hatched) so that color means data, and red means a problem
+const MODE_FILL: Record<string, string> = { auto: 'url(#auto)', teleop: '#eceef1', test: '#e2e5e9' };
+const AUTO_SWATCH = 'repeating-linear-gradient(135deg, #d5d9de 0 2px, #f4f5f7 2px 4px)';
+const INK = '#1b1f24';
+const RED = '#c0392b';
 
 /** Battery voltage over the log as an inline SVG, with mode shading, the brownout line and brownout marks. */
 function voltageChart(input: ReportInput): string {
@@ -105,18 +111,18 @@ function voltageChart(input: ReportInput): string {
   hi = Math.ceil(Math.max(hi, 13));
   const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v: number) => top + (1 - (v - lo) / (hi - lo)) * (H - top - B);
-  let out = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Battery voltage over the log">`;
+  let out = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Battery voltage over the log"><defs><pattern id="auto" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f4f5f7"/><rect width="1.6" height="4" fill="#d5d9de"/></pattern></defs>`;
   for (const r of input.robotState.ranges) {
     const fill = MODE_FILL[MODE_NAMES[r.mode] ?? ''];
     if (!fill) continue;
     out += `<rect x="${X(r.start).toFixed(1)}" y="${top}" width="${Math.max(0.5, X(r.end) - X(r.start)).toFixed(1)}" height="${H - top - B}" fill="${fill}"/>`;
   }
   for (let v = Math.ceil(lo / 2) * 2; v <= hi; v += 2) {
-    out += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#d0d4da" stroke-width="0.5"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="#555">${v} V</text>`;
+    out += `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#d0d4da" stroke-width="0.5"/><text x="${L - 4}" y="${(Y(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="#5f6670">${v} V</text>`;
   }
-  out += `<line x1="${L}" x2="${W - R}" y1="${Y(input.threshold).toFixed(1)}" y2="${Y(input.threshold).toFixed(1)}" stroke="#c0392b" stroke-width="1" stroke-dasharray="4 3"/>`;
+  out += `<line x1="${L}" x2="${W - R}" y1="${Y(input.threshold).toFixed(1)}" y2="${Y(input.threshold).toFixed(1)}" stroke="${RED}" stroke-width="1" stroke-dasharray="4 3"/>`;
   for (const b of input.power.brownouts) {
-    out += `<rect x="${X(b.start).toFixed(1)}" y="${top}" width="${Math.max(1.5, X(b.end) - X(b.start)).toFixed(1)}" height="${H - top - B}" fill="#c0392b" opacity="0.35"/>`;
+    out += `<rect x="${X(b.start).toFixed(1)}" y="${top}" width="${Math.max(1.5, X(b.end) - X(b.start)).toFixed(1)}" height="${H - top - B}" fill="${RED}" opacity="0.35"/>`;
   }
   let d = '';
   let pen = false;
@@ -129,13 +135,13 @@ function voltageChart(input: ReportInput): string {
     d += `${pen ? 'L' : 'M'}${X(s.t[i]).toFixed(1)} ${Y(v).toFixed(1)}`;
     pen = true;
   }
-  out += `<path d="${d}" fill="none" stroke="#1f3a5f" stroke-width="1.2" stroke-linejoin="round"/>`;
+  out += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/>`;
   const zero = input.robotState.firstEnable ?? t0;
   const stepS = t1 - t0 > 400 ? 120 : t1 - t0 > 150 ? 30 : 15;
   for (let t = zero; t <= t1; t += stepS) {
-    out += `<text x="${X(t).toFixed(1)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#555">${Math.round(t - zero)} s</text>`;
+    out += `<text x="${X(t).toFixed(1)}" y="${H - 6}" font-size="9" text-anchor="middle" fill="#5f6670">${Math.round(t - zero)} s</text>`;
   }
-  return `${out}</svg><div class="legend"><span class="sw" style="background:${MODE_FILL.auto}"></span>auto <span class="sw" style="background:${MODE_FILL.teleop}"></span>teleop <span class="sw" style="background:#c0392b;opacity:.45"></span>brownout <span class="dash"></span>brownout threshold ${input.threshold.toFixed(2)} V · seconds since first enable</div>`;
+  return `${out}</svg><div class="legend"><span class="sw" style="background:${AUTO_SWATCH}"></span>auto <span class="sw" style="background:${MODE_FILL.teleop}"></span>teleop <span class="sw" style="background:${RED};opacity:.45"></span>brownout <span class="dash"></span>brownout threshold ${input.threshold.toFixed(2)} V · seconds since first enable</div>`;
 }
 
 const RATING_TEXT: Record<string, string> = {
@@ -321,19 +327,25 @@ export function reportHtml(input: ReportInput): string {
   if (input.missing.length)
     body += `<section><h2>Not in this log</h2><p class="muted">${input.missing.map(esc).join(', ')}. Sections that need these are shorter or left out.</p></section>`;
 
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>${esc(title)} match report</title><style>${CSS}</style></head><body>${body}</body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:"><title>${esc(title)} match report</title><style>${fontFace(input.font)}${CSS}</style></head><body>${body}</body></html>`;
+}
+
+/** Only an inline WOFF2 is used, so the page never fetches anything. */
+function fontFace(font: string | undefined): string {
+  if (!font || !/^data:font\/woff2;base64,[A-Za-z0-9+/=]+$/.test(font)) return '';
+  return `@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-style: normal; src: url(${font}) format("woff2"); }`;
 }
 
 const CSS = `
 @page { size: letter; margin: 0.4in; }
 * { box-sizing: border-box; }
-body { font: 11px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1b1f24; margin: 0; padding: 18px 22px; background: #fff; }
+body { font: 11px/1.45 "Inter Variable", Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; color: #1b1f24; margin: 0; padding: 18px 22px; background: #fff; }
 @media print { body { padding: 0; } }
-header { border-bottom: 2px solid #1f3a5f; padding-bottom: 8px; margin-bottom: 10px; }
-.kicker { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #1f3a5f; font-weight: 700; }
-h1 { font-size: 22px; margin: 2px 0 0; }
-.sub { color: #555; }
-h2 { font-size: 13px; margin: 0 0 6px; color: #1f3a5f; }
+header { border-bottom: 1px solid #1b1f24; padding-bottom: 8px; margin-bottom: 10px; }
+.kicker { font-size: 11px; color: #5f6670; font-weight: 600; }
+h1 { font-size: 22px; font-weight: 650; margin: 2px 0 0; }
+.sub { color: #5f6670; }
+h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; color: #1b1f24; }
 section { margin-top: 12px; break-inside: avoid; }
 .info { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 10px; }
 .info div { display: flex; gap: 5px; }
@@ -342,14 +354,14 @@ dd { margin: 0; font-weight: 600; }
 .tiles { display: flex; gap: 8px; }
 .tile { flex: 1; border: 1px solid #d0d4da; border-radius: 6px; padding: 7px 9px; }
 .tile .k { color: #666; font-size: 10px; }
-.tile .v { font-size: 18px; font-weight: 700; line-height: 1.25; }
+.tile .v { font-size: 18px; font-weight: 650; line-height: 1.25; }
 .tile .n { color: #555; font-size: 9.5px; min-height: 13px; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-weight: 600; color: #555; border-bottom: 1px solid #9aa3ad; padding: 3px 6px; font-size: 10px; }
 td { border-bottom: 1px solid #e3e6ea; padding: 3px 6px; vertical-align: top; }
 .r { text-align: right; white-space: nowrap; }
 .bar { width: 90px; }
-.bar span { display: block; height: 8px; margin-top: 3px; background: #1f3a5f; border-radius: 2px; min-width: 1px; }
+.bar span { display: block; height: 8px; margin-top: 3px; background: #5f6670; border-radius: 2px; min-width: 1px; }
 .muted { color: #666; }
 .warn { background: #fff4d6; border: 1px solid #e3c466; border-radius: 4px; padding: 5px 8px; }
 .bad { color: #a12b1f; font-weight: 600; }

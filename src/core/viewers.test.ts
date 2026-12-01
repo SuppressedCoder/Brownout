@@ -270,6 +270,15 @@ describe('match report', () => {
     appVersion: '0.5.0',
   };
 
+  it('uses the app typeface only from an inline WOFF2, and keeps modes grey', () => {
+    const font = 'data:font/woff2;base64,d09GMgABAAA=';
+    expect(reportHtml({ ...input, font })).toContain(`src: url(${font}) format("woff2")`);
+    expect(reportHtml({ ...input, font: 'https://example.com/inter.woff2' })).not.toContain('@font-face');
+    const html = reportHtml(input);
+    expect(html).not.toContain('@font-face');
+    expect(html).not.toMatch(/#d9f0dd|#dbe7fb|#1f3a5f|text-transform/);
+  });
+
   it('formats times since the first enable with the mode', () => {
     expect(matchClock(input.robotState, 82)).toBe('1:12.0 teleop');
     expect(matchClock(input.robotState, 12.5)).toBe('0:02.5 auto');
