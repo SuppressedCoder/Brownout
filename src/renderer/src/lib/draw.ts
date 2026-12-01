@@ -2,7 +2,7 @@
 import { formatTime } from '@core/alignment';
 import type { LogEntry } from '../state/session';
 import { T, modeSolid, modeFill } from './theme';
-import { withAlpha } from './colors';
+import { withAlpha, inkOn } from './colors';
 
 export function niceStep(span: number, target: number): number {
   const raw = span / Math.max(1, target);
@@ -71,12 +71,14 @@ export function drawModeBands(
     const xb = Math.min(x1, xOf(b));
     if (xb - xa < 0.5) continue;
     if (r.mode === 'disabled' && !solid) continue;
-    // solid bands (timeline lanes) are half-strength greys: the modes line up in every aligned log, so they
-    // stay behind the data; an E-stop is a problem and keeps its full color
-    ctx.fillStyle = solid ? (r.estop ? modeSolid('estop') : withAlpha(modeSolid(r.mode), 0.5)) : modeFill(r.estop ? 'estop' : r.mode);
+    const mode = r.estop ? 'estop' : r.mode;
+    // solid bands (timeline lanes) show the mode at full strength so auto and teleop are told apart at a
+    // glance; disabled stays faint, since it is the gap between them
+    ctx.fillStyle = solid ? (mode === 'disabled' ? withAlpha(modeSolid('disabled'), 0.35) : modeSolid(mode)) : modeFill(mode);
     ctx.fillRect(xa, y0, xb - xa, y1 - y0);
-    // auto and teleop are both grey: auto is also hatched, so the two differ in shape, not only shade
-    if (r.mode === 'auto' && !r.estop) hatch(ctx, xa, y0, xb - xa, y1 - y0, solid ? withAlpha(modeSolid('auto'), 0.45) : withAlpha(modeSolid('auto'), Math.min(0.5, T().modeAlpha * 2)));
+    // auto and teleop are both grey by default: auto is also hatched, so the two differ in shape, not only shade
+    if (r.mode === 'auto' && !r.estop)
+      hatch(ctx, xa, y0, xb - xa, y1 - y0, solid ? inkOn(modeSolid('auto'), 0.2) : withAlpha(modeSolid('auto'), Math.min(0.5, T().modeAlpha * 2)));
     if (r.estop) {
       ctx.save();
       ctx.strokeStyle = T().fieldLine;

@@ -15,6 +15,7 @@ import { profileStore } from './state/profiles';
 import { videoStore } from './state/videos';
 import { seekStats, chaseSeek } from './lib/videoSeek';
 import { powerGraphStore } from './panels/PowerGraph';
+import { timelineEvents } from './components/Timeline';
 
 // Handle for the UI test script and for poking at state from DevTools.
 (window as unknown as { __brownout: unknown }).__brownout = {
@@ -35,6 +36,8 @@ import { powerGraphStore } from './panels/PowerGraph';
   chaseSeek,
   /** Which subsystem the Power graph splits into its motors. */
   powerGraphStore,
+  /** The timeline's events lane as last drawn: badges, what each holds, the open readout. */
+  timelineEvents,
 };
 
 createRoot(document.getElementById('root')!).render(

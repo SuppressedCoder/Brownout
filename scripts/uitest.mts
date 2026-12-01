@@ -485,6 +485,31 @@ async function main() {
   await page.mouse.click(xOfT(60), tl.y + 40);
   check('clicking the timeline sets the cursor', Math.abs((await state<number>(page, 's.timeStore.get().cursor')) - 60) < 1.5);
 
+  console.log('Timeline: event badges and mode lanes');
+  type EvLane = { rowY: number; groups: { x: number; kinds: string[] }[]; readout: { x: number; n: number } | null };
+  const lane = await state<EvLane>(page, 's.timelineEvents()');
+  const order = ['brownout', 'error', 'disconnect', 'warning', 'alert', 'overrun', 'reboot', 'vision'];
+  const rank = (k: string) => (order.indexOf(k) < 0 ? order.length : order.indexOf(k));
+  check(
+    'nearby events share one badge, most serious first',
+    lane.rowY > 0 &&
+      lane.groups.some((g) => g.kinds.length > 1) &&
+      lane.groups.every((g) => g.kinds.every((k, i) => i === 0 || rank(g.kinds[i - 1]) <= rank(k))),
+    JSON.stringify(lane.groups.slice(0, 4)),
+  );
+  check(
+    'badges do not overlap',
+    lane.groups.every((g, i) => i === 0 || g.x - lane.groups[i - 1].x > 16),
+  );
+  const multi = lane.groups.find((g) => g.kinds.length > 1)!;
+  await page.mouse.move(tl.x + multi.x, tl.y + lane.rowY + 11, { steps: 2 });
+  await page.waitForTimeout(150);
+  const opened = await state<EvLane>(page, 's.timelineEvents()');
+  check('hovering a badge lists every event in it', opened.readout?.n === multi.kinds.length, JSON.stringify(opened.readout));
+  await page.mouse.move(tl.x + multi.x, tl.y + 4);
+  await page.waitForTimeout(150);
+  check('...and the list closes when the pointer leaves the lane', (await state<EvLane>(page, 's.timelineEvents()')).readout === null);
+
   console.log('Timeline: scrub, snap, grips, ruler');
   const laneY = tl.y + 40;
   await page.mouse.move(xOfT(20), laneY);

@@ -3023,6 +3023,8 @@ input[type='range'] {
 }
 .video-note {
   position: absolute;
+  /* a message, not a control: the picture under it still zooms, pans and double-clicks */
+  pointer-events: none;
   left: 50%;
   top: 40%;
   transform: translate(-50%, -50%);

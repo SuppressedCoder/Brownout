@@ -42,7 +42,7 @@ import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
 import { drawModeBands, drawTimeAxis, drawCursor, hatch } from '../lib/draw';
-import { EVENT_GLYPHS, MODE_LABEL, withAlpha, stringColor } from '../lib/colors';
+import { EVENT_GLYPHS, MODE_LABEL, withAlpha, stringColor, inkOn } from '../lib/colors';
 import { T, modeSolid, toneColor } from '../lib/theme';
 import { client } from '../worker/client';
 import { visibleIndexRange } from '@core/decimate';
@@ -50,6 +50,7 @@ import { formatTime, parseTimeInput, parseSpanInput, formatSpan } from '@core/al
 import { formatTimeFor, matchTimeLabel } from '../lib/format';
 import { fieldIndex, shortKey } from '../lib/fields';
 import { indexAtOrBefore } from '@core/log';
+import type { PointEvent } from '@core/analyzers/events';
 import { ToolButton, ToolSelect, ToolSpacer, ToolGroup, OverflowRow, useCompactWidth } from './Toolbar';
 import { Caret } from './Icon';
 import { drawIcon } from '../lib/icons';
@@ -64,6 +65,14 @@ const GRIP_W = 8;
 /** How close (px) a drag must come to a mode change or bookmark to snap to it. */
 const SNAP_PX = 6;
 const LANE_H = 14;
+/** A log's mode lane: tall enough for a readable Auto / Teleop label. */
+const MODE_H = 18;
+/** The events lane: room for 16 px badges. */
+const EVENT_H = 22;
+/** Events closer than this (px) share one badge, with a count. */
+const EVENT_GROUP_PX = 18;
+/** Most serious first: a group's badge shows the most serious of its events. */
+const EVENT_ORDER = ['brownout', 'error', 'disconnect', 'warning', 'alert', 'overrun', 'reboot', 'vision'];
 const AXIS_H = 16;
 const MIN_H = OVERVIEW_H + AXIS_H + 8;
 
@@ -445,9 +454,9 @@ function visibleLogs(st: SessionState): LogEntry[] {
 /** Total height of the rows the current mode shows (mirrors computeLayout). */
 function rowsHeight(st: SessionState): number {
   const logs = visibleLogs(st);
-  let h = logs.length * LANE_H;
+  let h = logs.length * MODE_H;
   if (st.timelineMode !== 'compact' || st.timelineHeight !== null) {
-    if (logs.some((l) => l.events.length)) h += LANE_H + 2;
+    if (logs.some((l) => l.events.length)) h += EVENT_H;
     if (logs.some((l) => l.roles.batteryVoltage)) h += LANE_H * logs.length;
     if (st.bookmarks.length) h += LANE_H;
     const maxTracks = st.timelineMode === 'standard' && st.timelineHeight === null ? 2 : 50;
@@ -465,10 +474,10 @@ function computeLayout(width: number): Layout {
     rows.push({ ...r, y });
     y += r.h;
   };
-  for (const l of logs) push({ kind: 'mode', h: LANE_H, log: l, label: l.name });
+  for (const l of logs) push({ kind: 'mode', h: MODE_H, log: l, label: l.name });
   // A hand-set height shows every row that fits; compact shows only the mode lanes.
   if (st.timelineMode !== 'compact' || st.timelineHeight !== null) {
-    if (logs.some((l) => l.events.length)) push({ kind: 'events', h: LANE_H + 2, label: 'Events' });
+    if (logs.some((l) => l.events.length)) push({ kind: 'events', h: EVENT_H, label: 'Events' });
     if (logs.some((l) => l.roles.batteryVoltage)) push({ kind: 'battery', h: LANE_H * logs.length, label: 'Battery' });
     if (st.bookmarks.length) push({ kind: 'bookmarks', h: LANE_H, label: 'Bookmarks' });
     const maxTracks = st.timelineMode === 'standard' && st.timelineHeight === null ? 2 : 50;
@@ -577,9 +586,11 @@ interface TimelineUi {
   nudge: string;
   /** The time the current drag snapped to. */
   snap: number | null;
+  /** Pointer position over the canvas when not dragging (for the events readout). */
+  pointer: { x: number; y: number } | null;
 }
 
-const tlUi = createStore<TimelineUi>({ ovHover: null, drag: null, px: 0, nudge: '', snap: null });
+const tlUi = createStore<TimelineUi>({ ovHover: null, drag: null, px: 0, nudge: '', snap: null, pointer: null });
 
 interface OvGeom {
   /** The window's edges in px. */
@@ -639,6 +650,147 @@ function drawGrip(ctx: CanvasRenderingContext2D, x: number, hot: boolean, pal: R
 }
 
 /** A small readout box, kept between lo and hi. Returns its [left, right] in px. */
+/** One badge in the events lane: the events within EVENT_GROUP_PX of each other, most serious first. */
+interface EventGroup {
+  x: number;
+  items: { e: PointEvent; log: LogEntry; t: number }[];
+}
+
+/** The events lane as last drawn, for the hover readout. */
+let eventGroups: EventGroup[] = [];
+/** Top of the events lane as last drawn (-1: no lane). */
+let eventsRowY = -1;
+/** The badge whose readout was last drawn (for the UI test). */
+let lastReadout: { x: number; n: number } | null = null;
+
+/** The events lane as last drawn: where each badge is, what it holds, and the open readout. */
+export function timelineEvents() {
+  return { rowY: eventsRowY, groups: eventGroups.map((g) => ({ x: g.x, kinds: g.items.map((i) => i.e.kind) })), readout: lastReadout };
+}
+
+function severity(kind: string): number {
+  const i = EVENT_ORDER.indexOf(kind);
+  return i < 0 ? EVENT_ORDER.length : i;
+}
+
+/** Every visible log's events in [t0, t1], merged into badges that do not overlap. */
+function groupEvents(logs: LogEntry[], t0: number, t1: number, xOf: (t: number) => number): EventGroup[] {
+  const all: { e: PointEvent; log: LogEntry; t: number; x: number }[] = [];
+  for (const log of logs)
+    for (const e of log.events) {
+      const t = e.t + log.offset;
+      if (t >= t0 && t <= t1) all.push({ e, log, t, x: xOf(t) });
+    }
+  all.sort((a, b) => a.x - b.x);
+  const out: EventGroup[] = [];
+  let cur: EventGroup | null = null;
+  for (const a of all) {
+    if (!cur || a.x - cur.x > EVENT_GROUP_PX) {
+      cur = { x: a.x, items: [] };
+      out.push(cur);
+    }
+    cur.items.push({ e: a.e, log: a.log, t: a.t });
+  }
+  for (const g of out) g.items.sort((a, b) => severity(a.e.kind) - severity(b.e.kind) || a.t - b.t);
+  return out;
+}
+
+/** An event's badge: a rounded square in its tone (red, amber) with the icon in ink that reads on it; quiet kinds are outlined. */
+function drawEventBadge(ctx: CanvasRenderingContext2D, kind: string, x: number, cy: number, size: number, pal: ReturnType<typeof T>): void {
+  const g = EVENT_GLYPHS[kind] ?? EVENT_GLYPHS.alert;
+  const loud = g.tone !== 'muted';
+  const fill = loud ? toneColor(g.tone) : pal.bg3;
+  ctx.beginPath();
+  ctx.roundRect(x - size / 2, cy - size / 2, size, size, 4);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = loud ? pal.bg : withAlpha(pal.fg2, 0.6);
+  ctx.stroke();
+  drawIcon(ctx, g.icon, x, cy, size - 4, loud ? inkOn(fill, 0.9) : pal.fg);
+}
+
+/** What the events badge under the pointer holds: each event's time, kind and text, in a box beside it. */
+function drawEventReadout(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  width: number,
+  height: number,
+  x0: number,
+  x1: number,
+  tf: (t: number) => string,
+  pal: ReturnType<typeof T>,
+): void {
+  let best: EventGroup | null = null;
+  let bestD = EVENT_GROUP_PX / 2 + 1;
+  for (const g of eventGroups) {
+    const d = Math.abs(g.x - px);
+    if (d <= bestD) {
+      bestD = d;
+      best = g;
+    }
+  }
+  if (!best) return;
+  lastReadout = { x: best.x, n: best.items.length };
+  const LINE = 16;
+  const fit = Math.max(1, Math.floor((height - 12) / LINE));
+  const shown = best.items.length > fit ? best.items.slice(0, fit - 1) : best.items;
+  const more = best.items.length - shown.length;
+  const multi = new Set(best.items.map((i) => i.log)).size > 1;
+  ctx.font = '11px "Inter Variable", sans-serif';
+  const lines = shown.map((i) => {
+    const g = EVENT_GLYPHS[i.e.kind] ?? EVENT_GLYPHS.alert;
+    const text = i.e.text && i.e.text !== g.label ? `${g.label}: ${i.e.text}` : g.label;
+    return { i, time: tf(i.t), text: text.length > 70 ? text.slice(0, 69) + '...' : text };
+  });
+  ctx.font = '10px ui-monospace, monospace';
+  const timeW = Math.max(...lines.map((l) => ctx.measureText(l.time).width));
+  ctx.font = '11px "Inter Variable", sans-serif';
+  const textW = Math.max(...lines.map((l) => ctx.measureText(l.text).width), more ? ctx.measureText(`${more} more`).width : 0);
+  const logW = multi ? 8 : 0;
+  const w = 8 + logW + 16 + timeW + 8 + textW + 8;
+  const h = (lines.length + (more ? 1 : 0)) * LINE + 8;
+  let left = best.x + 14;
+  if (left + w > Math.min(width, x1 + 40)) left = best.x - 14 - w;
+  left = Math.max(x0 - 100, Math.min(width - w - 2, left));
+  left = Math.max(2, left);
+  const top = Math.max(2, Math.min(height - h - 2, eventsRowY + EVENT_H / 2 - h / 2));
+  ctx.save();
+  ctx.fillStyle = pal.legendBg;
+  ctx.strokeStyle = pal.hoverCursor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.roundRect(left + 0.5, top + 0.5, w - 1, h - 1, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  lines.forEach((l, k) => {
+    const cy = top + 4 + k * LINE + LINE / 2;
+    let x = left + 8;
+    if (multi) {
+      ctx.fillStyle = l.i.log.color;
+      ctx.fillRect(x, cy - 5, 3, 10);
+      x += logW;
+    }
+    const g = EVENT_GLYPHS[l.i.e.kind] ?? EVENT_GLYPHS.alert;
+    drawIcon(ctx, g.icon, x + 6, cy, 12, toneColor(g.tone));
+    x += 16;
+    ctx.font = '10px ui-monospace, monospace';
+    ctx.fillStyle = pal.fg2;
+    ctx.fillText(l.time, x, cy);
+    x += timeW + 8;
+    ctx.font = '11px "Inter Variable", sans-serif';
+    ctx.fillStyle = pal.strong;
+    ctx.fillText(l.text, x, cy);
+  });
+  if (more) {
+    ctx.fillStyle = pal.fg2;
+    ctx.fillText(`${more} more`, left + 8 + logW + 16 + timeW + 8, top + 4 + lines.length * LINE + LINE / 2);
+  }
+  ctx.restore();
+}
+
 function pill(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -716,6 +868,9 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
 
   ctx.fillStyle = pal.bg;
   ctx.fillRect(0, 0, width, height);
+  eventGroups = [];
+  eventsRowY = -1;
+  lastReadout = null;
 
   // Overview strip: primary log's modes (solid) and the visible-range window with its grips.
   // The label says what the strip covers (the match or the whole log) and switches it on click.
@@ -803,8 +958,9 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     ctx.font = `${row.log ? '600 ' : ''}10px "Inter Variable", sans-serif`;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText(row.label.slice(0, 18), x0 - (row.log ? 9 : 6), row.y + Math.min(row.h, LANE_H) / 2);
-    if (row.log && row.kind === 'mode') ctx.fillRect(x0 - 5, row.y + 1, 3, Math.min(row.h, LANE_H) - 3);
+    const labelH = row.kind === 'mode' || row.kind === 'events' ? row.h : Math.min(row.h, LANE_H);
+    ctx.fillText(row.label.slice(0, 18), x0 - (row.log ? 9 : 6), row.y + labelH / 2);
+    if (row.log && row.kind === 'mode') ctx.fillRect(x0 - 5, row.y + 2, 3, labelH - 4);
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, row.y, x1 - x0, row.h);
@@ -813,15 +969,19 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
       case 'mode': {
         const l = row.log!;
         drawModeBands(ctx, l, x0, x1, row.y + 1, row.y + row.h - 2, t0, t1, true);
-        // labels inside wide bands (the bands are half-strength, so the label uses the text color)
-        ctx.fillStyle = pal.fg;
-        ctx.font = 'bold 9px "Inter Variable", sans-serif';
+        // the mode's name inside every band wide enough for it, in ink that reads on the band's color
+        ctx.font = '600 11px "Inter Variable", sans-serif';
         ctx.textAlign = 'left';
         for (const r of l.robotState.ranges) {
           if (r.mode === 'disabled') continue;
+          const m = r.estop ? 'estop' : r.mode;
           const a = Math.max(x0, xOf(r.start + l.offset));
           const b = Math.min(x1, xOf(r.end + l.offset));
-          if (b - a > 50) ctx.fillText(MODE_LABEL[r.estop ? 'estop' : r.mode], a + 3, row.y + row.h / 2);
+          const text = MODE_LABEL[m];
+          const tw = ctx.measureText(text).width;
+          if (b - a < tw + 10) continue;
+          ctx.fillStyle = inkOn(modeSolid(m), 0.88);
+          ctx.fillText(text, a + 5, row.y + row.h / 2 + 0.5);
         }
         if (l.manualOffset !== 0) {
           ctx.fillStyle = pal.fg;
@@ -832,23 +992,32 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
         break;
       }
       case 'events': {
-        ctx.font = '11px "Inter Variable", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        logs.forEach((l, li) => {
-          let lastX = -Infinity;
-          for (const e of l.events) {
-            const t = e.t + l.offset;
-            if (t < t0 || t > t1) continue;
-            const x = xOf(t);
-            if (potato && x - lastX < 6) continue; // thin out stacked markers
-            lastX = x;
-            const g = EVENT_GLYPHS[e.kind];
-            drawIcon(ctx, g.icon, x, row.y + row.h / 2 - 1, Math.min(12, row.h - 1), toneColor(g.tone));
-            ctx.fillStyle = l.color;
-            ctx.fillRect(x - 1, row.y + row.h - 3 - li, 2, 2);
+        eventGroups = groupEvents(logs, t0, t1, xOf);
+        const cy = row.y + row.h / 2 - 1;
+        for (const g of eventGroups) {
+          const top = g.items[0];
+          drawEventBadge(ctx, top.e.kind, g.x, cy, 16, pal);
+          if (g.items.length > 1) {
+            const n = String(g.items.length);
+            ctx.font = '600 9px "Inter Variable", sans-serif';
+            const w = Math.max(11, ctx.measureText(n).width + 5);
+            ctx.fillStyle = pal.fg;
+            ctx.beginPath();
+            ctx.roundRect(g.x + 4, row.y, w, 10, 5);
+            ctx.fill();
+            ctx.fillStyle = pal.bg;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(n, g.x + 4 + w / 2, row.y + 5.5);
           }
-        });
+          // which logs: a short bar of each log's color under the badge
+          const ls = [...new Set(g.items.map((x) => x.log))];
+          ls.forEach((l, li) => {
+            ctx.fillStyle = l.color;
+            ctx.fillRect(g.x - 6 + (li * 12) / ls.length, row.y + row.h - 3, 12 / ls.length, 2);
+          });
+        }
+        eventsRowY = row.y;
         break;
       }
       case 'battery': {
@@ -1034,19 +1203,21 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
       if (ui.nudge) pill(ctx, ui.nudge, ui.px + 12, pillY + 8, 'left', x0, x1, pal);
       break;
   }
+  if (!ui.drag && ui.pointer && eventsRowY >= 0 && ui.pointer.y >= eventsRowY && ui.pointer.y < eventsRowY + EVENT_H)
+    drawEventReadout(ctx, ui.pointer.x, width, height, x0, x1, tf, pal);
   // mode legend
-  ctx.font = '9px "Inter Variable", sans-serif';
+  ctx.font = '10px "Inter Variable", sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   let lx = 4;
   for (const m of ['auto', 'teleop', 'test', 'estop']) {
-    const w = 14 + ctx.measureText(MODE_LABEL[m]).width;
+    const w = 16 + ctx.measureText(MODE_LABEL[m]).width;
     if (lx + w > x0 - 6) break;
     ctx.fillStyle = modeSolid(m);
-    ctx.fillRect(lx, height - AXIS_H + 4, 8, 8);
-    if (m === 'auto') hatch(ctx, lx, height - AXIS_H + 4, 8, 8, 'rgba(0,0,0,0.3)', 4);
+    ctx.fillRect(lx, height - AXIS_H + 3, 10, 10);
+    if (m === 'auto') hatch(ctx, lx, height - AXIS_H + 3, 10, 10, inkOn(modeSolid('auto'), 0.3), 4);
     ctx.fillStyle = pal.fg2;
-    ctx.fillText(MODE_LABEL[m], lx + 10, height - AXIS_H + 8);
+    ctx.fillText(MODE_LABEL[m], lx + 13, height - AXIS_H + 8);
     lx += w;
   }
 }
@@ -1219,7 +1390,8 @@ function useTimelineInteraction(ref: React.RefObject<HTMLCanvasElement | null>, 
       if (!drag) {
         setHover(y >= OVERVIEW_H && y < lanesBottom() && x >= x0 ? tOf(x) : null);
         const ovHover: OvPart | null = y < OVERVIEW_H ? (x < x0 - 2 ? 'label' : ovPartAt(geom(), x)) : null;
-        tlUi.set({ ovHover });
+        const inEvents = eventsRowY >= 0 && y >= eventsRowY && y < eventsRowY + EVENT_H && x >= x0 && x <= x1;
+        tlUi.set({ ovHover, pointer: inEvents ? { x, y } : null });
         el.style.cursor = hoverCursor(x, y, e.altKey);
         return;
       }
@@ -1296,7 +1468,7 @@ function useTimelineInteraction(ref: React.RefObject<HTMLCanvasElement | null>, 
     };
     const onLeave = () => {
       setHover(null);
-      if (!drag) tlUi.set({ ovHover: null });
+      if (!drag) tlUi.set({ ovHover: null, pointer: null });
     };
     const onDbl = (e: MouseEvent) => {
       const { y } = pos(e);
