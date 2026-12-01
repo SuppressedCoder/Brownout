@@ -3871,3 +3871,10 @@ h4 {
 .flist.column .fchip.gap-after::after {
   bottom: -3px;
 }
+/* Robot setup's field is only a place to drop fields and see the result: the fields are listed on
+   the right, and its display options belong to the field panels, so it has no strip or toolbar
+   (double-click still fits it) */
+.rs-field .field-strip,
+.rs-field .field-panel > .toolbar {
+  display: none;
+}

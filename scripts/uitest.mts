@@ -1239,6 +1239,12 @@ async function main() {
       /\d+ of 7 set/.test(await page.locator('[data-testid=setup-summary]').innerText()),
     await page.locator('[data-testid=setup-summary]').innerText(),
   );
+  check(
+    'Robot setup: the field has no strip or toolbar (its fields are listed on the right)',
+    !(await page.locator('[data-testid=setup-field] .field-strip').first().isVisible()) &&
+      !(await page.locator('[data-testid=setup-field] [data-testid=field-display]').first().isVisible()) &&
+      (await page.locator('[data-testid=setup-field] canvas').count()) > 0,
+  );
   // drag the robot's pose onto the field: a menu at the drop point asks what it is
   {
     const search = page.locator('[data-testid=field-search-input]');

@@ -1,6 +1,6 @@
 # Brownout: every feature, and how to use it
 
-*For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`).*
+_For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`)._
 
 Last brought up to date: 2026-11-17 (after pull request #14).
 
@@ -50,6 +50,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
    3. press **"This frame is auto start"**, then Apply.
 
    If the video slips later in the match, also pair teleop end (section 11).
+
 5. **Play** (Space) or **drag in the timeline**: the video and the robot on the field move together. If you sync the video at auto start, the robot on the field should start moving when the robot in the video does.
 6. **Moments to check:** position jumps, camera disagreements, brownouts, connection losses and restarts, in match time. Click one to jump the video and the field there.
 7. **Several logs open?** The Log menu on the video side picks which match is reviewed; the field follows it.
@@ -125,7 +126,7 @@ From left to right:
 - **Log chips**, one per open log, in its color:
   - **click the colored dot** to hide or show that log everywhere;
   - the chip shows the simple name (Match 1) and the full name from the file (NYROC Q12; hidden in compact view);
-  - **click the name** to make it the *primary* log (the alignment reference, and the log whose modes shade the graphs). The primary log has a star;
+  - **click the name** to make it the _primary_ log (the alignment reference, and the log whose modes shade the graphs). The primary log has a star;
   - **the close button** closes it;
   - **hover** for the file name, size and alignment offset.
 - **Close all**, next to the log chips when two or more logs are open, closes every log at once (also in the File menu).
@@ -252,6 +253,7 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
   - **Match Replay:** video, field with cameras, controller, commands.
 
   They find their fields by what they are (battery voltage, robot pose, swerve states, ...), so they work on any team's logs and only add fields the log has. A panel whose field is missing says what to log;
+
 - the active preset shows in the menu button, with "(modified)" once you change the layout. Zoom and pan never count as a change;
 - **your own:** save (Ctrl+S updates the active one), rename, duplicate, delete, export (pick which) and import (on a name clash: overwrite, keep both or skip). The copy button next to a built-in applies it and saves a copy you can edit;
 - your own presets remember exact field names. Built-in ones look the fields up again in each log.
@@ -261,12 +263,14 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 Each panel below lists **what it is for**, **what it needs in the log** (and how robot code logs it), and **how to use it**.
 
 Two ways robot code gets data into a log, used in the "needs" lines:
+
 - **AdvantageKit:** `Logger.recordOutput("Some/Name", value)` writes a value; many things (battery, controllers, match time) are recorded automatically. AdvantageKit does not record NetworkTables.
 - **WPILib DataLogManager:** `DataLogManager.start()` records everything published to NetworkTables (anything put on SmartDashboard, `SmartDashboard.putData(...)`, PathPlanner and Limelight telemetry) under `NT:/...`, plus the console. `DriverStation.startDataLog(DataLogManager.getLog())` adds the Driver Station data and controllers.
 
 Any panel that lacks what it needs says so and how to log it, and Log info & health lists every recommended signal with a check or a cross.
 
 ### Line graph
+
 - **For:** any number over time, for one log or several: voltage, current, speeds, setpoint against measured.
 - **Needs:** any number fields (or on/off and state fields, drawn as lanes under the plot).
 - **Use:**
@@ -278,11 +282,13 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - the one-line legend strip above the plot opens the full legend with values at the cursor. Hover shows the time between the cursor and the pointer.
 
 ### Table
+
 - **For:** exact values: what a field changed to and when, or every chosen field's value at the cursor.
 - **Needs:** any fields.
 - **Use:** add fields with **+ Field** under its tab (or drag them in). **Changes** lists every change within the visible range (it updates when you stop moving); **Values at cursor** shows each field's value right now. One column per log.
 
 ### Console & events
+
 - **For:** what the robot printed, its alerts and warnings, and the events Brownout found, in time order.
 - **Needs:** console output: `DataLogManager.start()` captures it; AdvantageKit logs `RealOutputs/Console`. WPILib alerts are read too.
 - **Use:**
@@ -292,6 +298,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - click a line to go to that moment.
 
 ### 2D field
+
 - **For:** where the robot was: paths, autos, vision, several matches overlaid.
 - **Needs:** the robot pose as a `Pose2d`: AdvantageKit `Logger.recordOutput("Odometry/Robot", pose)`, or a pose published to NetworkTables with DataLogManager. Other positions (`Pose2d`, `Pose2d[]`, `Translation2d[]`) can be added as ghosts.
 - **Use:**
@@ -309,6 +316,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - with "Let graphs and the field move time" on, Alt-hover over a trail previews that time and Alt-click goes there.
 
 ### Swerve drive
+
 - **For:** whether each module did what it was told: speed and angle, measured against the setpoint.
 - **Needs:** two `SwerveModuleState[]` fields, measured and setpoint: AdvantageKit `Logger.recordOutput("SwerveStates/Measured", states)` and `"SwerveStates/Setpoints"`. Names with Measured/States and Setpoint/Desired/Target are found by themselves; others are picked in Log info & health, Field names.
 - **Use:**
@@ -316,11 +324,13 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **module order** (the order of the four modules in your arrays) and **full-scale speed** are saved in the robot profile. If the arrows look swapped, change the order.
 
 ### Controller
+
 - **For:** what the driver pressed and how far the sticks moved, at the cursor.
 - **Needs:** AdvantageKit records controllers by itself. With DataLogManager call `DriverStation.startDataLog(DataLogManager.getLog())`.
 - **Use:** pick the Driver Station **port** (the number in `new CommandXboxController(0)`), and the layout: Xbox, PlayStation, or a numbered list for flight sticks and button boards (saved in the robot profile). One pad per log.
 
 ### Commands
+
 - **For:** what the robot code was doing: which commands ran, when, for how long and how often.
 - **Needs:** a record of the running commands. **You do not add fields to this panel**; it finds the record itself. One of these two in the robot code:
   - **WPILib with DataLogManager:** publish the scheduler and record NetworkTables:
@@ -347,12 +357,14 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - the field box under its tab shows where the list comes from. Drop a text-list (`string[]`) field on it only for a log that keeps the list under another name; its clear button goes back to finding it automatically.
 
 ### Video
+
 - **For:** the match video, following the timeline. Also the left side of the Video review view.
 - **Needs:** a video file (MP4 with H.264, or WebM); nothing in the log.
 - **Use:** Choose video, then sync it once. Section 11 has the whole of it.
 - **Zoom in on the picture** like the 2D field: the wheel zooms around the pointer, drag to move it (also past the edges), and **Fit** or a double-click shows the whole picture again. The zoom is kept with the panel; it never changes by itself.
 
 ### Statistics
+
 - **For:** how one number was spread: typical, worst, how often.
 - **Needs:** one number field (the box under its tab).
 - **Use:**
@@ -361,6 +373,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - the min and max values jump to their moment.
 
 ### Power
+
 - **For:** what used the battery and what caused each brownout. It fills the bottom of the Power view, and section 2.1 walks through it.
 - **Needs:**
   - **battery voltage:** AdvantageKit logs `SystemStats/BatteryVoltage` by itself; otherwise log `RobotController.getBatteryVoltage()` each loop;
@@ -371,6 +384,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 - **Use:** see section 2.1. **Subsystems** opens the subsystem editor; **Follow selection** limits the numbers to the Shift-selected time; **Brownout at** sets the threshold (6.75 V for a roboRIO 2 by default); the battery label starts a battery's history, and entries can be removed from it.
 
 ### Path analysis
+
 - **For:** how well each auto path was followed.
 - **Needs:** the robot pose, PathPlanner's **active path** and **target pose**. With AdvantageKit:
   ```java
@@ -381,11 +395,13 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 - **Use:** one row per path per log: the auto routine, start time, duration, error at the start, largest, typical (RMS) and final error, and the heading errors. **Error graph** opens the position and heading error over time.
 
 ### Compare matches
+
 - **For:** one table of numbers across every open log, to see which match was different.
 - **Needs:** nothing extra; each column fills in if the log has the data.
 - **Use:** see section 2.3. Click a value to go there; **+ Field** adds min, mean and max of any number over enabled, auto, teleop or the whole log; a button makes a log the reference.
 
 ### Log info & health
+
 - **For:** what is in a log and what it lacks.
 - **Use:**
   - the file, duration, records, era, loggers, event and match, alliance, auto routine, wall clock, where robot state was read from, first enable and auto start;
@@ -480,6 +496,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
   3. press "This frame is ...".
 
   Play the video and a white line on the log strip moves with it; robot speed should rise when the robot starts moving. **Apply** (Enter) saves; Esc cancels.
+
 - **A video that drifts** (its clock runs slow or fast, so the sync slips as the match goes on): pair a **second moment** late in the match (teleop end). The view says how far off the clock is ("runs 1.5% slow"), and Brownout plays the video faster or slower to match. Pairs that disagree by more than about 20% are refused as a mistake. "Clear pairs" starts over.
 - **Remove sync** (in the sync view, once a video is synced) forgets the sync and keeps the video.
 - Inside the sync view nothing moves the shared time until Apply, and the app's own shortcuts are paused.
@@ -512,12 +529,13 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - a list of numbers: **the IDs of the tags a camera sees**. A Limelight `botpose` array sets a camera's estimate and its tags at once;
   - a number (an angle): **turns a part of the robot** (one of the parts, or a new bar at the center); radians, degrees or rotations are guessed from the name;
   - swerve module states (measured or setpoints) and chassis speeds.
-  The answer goes into the profile, so every log from this robot follows, and the field shows it at once. The first camera you drop keeps the cameras Brownout found by name.
+    The answer goes into the profile, so every log from this robot follows, and the field shows it at once. The first camera you drop keeps the cameras Brownout found by name.
+- **The field here is bare:** no field strip and no toolbar, because its fields are the lines on the right and its display options belong to the field panels. Wheel zooms, drag pans and a double-click fits it again.
 - **Field** (tab): everything the field shows, one line each: a label on the left and the field's own name on the right. Hover a line for the full name and the types it takes. It starts with a summary ("6 of 7 set, 2 cameras. Not set: Chassis speeds."), then groups:
   - **Robot:** position, chassis speeds; **Path:** active path, target pose; **Swerve:** measured, setpoint;
   - **Vision:** the combined estimate, then one folded line per camera showing which of its fields it logs (Estimate, IDs, Positions); click a camera to open its three fields. **Add a camera** takes any camera field and makes a new camera;
   - **Turning parts:** each part's angle, and **Add a part**.
-  An empty line says "Not set" in a dashed box. Drop on a line, or click it and type (see Field boxes in section 6).
+    An empty line says "Not set" in a dashed box. Drop on a line, or click it and type (see Field boxes in section 6).
 - **Profile** (top): the profile's name is the menu that picks it, next to which open logs use it; the more button makes a new one, duplicates, renames, exports (to share it; profiles are saved on this computer), imports or deletes. It warns when the profile names fields the open logs do not have.
 - **Robot** (tab): **size** with bumpers (no upper limit), **Edit the parts** (the robot editor, below), **swerve module order and full-scale speed**;
 - **Cameras** (tab): the camera editor, below;
@@ -552,6 +570,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - position and vision findings.
 
   Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
+
 - **CSV** (File menu, Ctrl+E): the active panel's fields over the selection, or the visible range, one column set per log.
 - **Panel pictures:** copy (Ctrl+Shift+C) or save a PNG (Shift-click the picture button).
 
@@ -573,34 +592,34 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 
 ## 15. Keyboard shortcuts (defaults; all rebindable)
 
-| Key | Does |
-|---|---|
-| Space | Play / pause |
-| Left / Right | Step one loop cycle (20 ms) |
-| Shift+Left / Shift+Right | Jump 1 s |
-| `[` / `]` | Previous / next robot-mode change |
-| G | Go to a typed time |
-| B | Bookmark at the cursor |
-| Esc | Clear the selection and the cursor |
-| M | Zoom to the match |
-| F | Zoom to the whole log |
-| A / T / E / S | Zoom to auto / teleop / enabled / the selection |
-| = / - | Zoom in / out (time) |
-| Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
-| Ctrl+O | Open logs |
-| Ctrl+S | Save the layout as a preset (updates the active one) |
-| Ctrl+E | Export CSV |
-| Ctrl+Shift+C | Copy the active panel as an image |
-| Ctrl+B | Show / hide the field sidebar |
-| Ctrl+T | Cycle the timeline height |
-| Ctrl+Enter | Maximize / restore the active panel |
-| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | Panels / Video review / Power / Robot setup |
-| P | Power view |
-| Ctrl+Shift+P | Potato mode |
-| Ctrl+Shift+N | New window on the same logs and time |
-| Ctrl+, | Settings |
-| ? | Guide, shortcuts and tips |
-| F1 | Open the guide |
+| Key                               | Does                                                 |
+| --------------------------------- | ---------------------------------------------------- |
+| Space                             | Play / pause                                         |
+| Left / Right                      | Step one loop cycle (20 ms)                          |
+| Shift+Left / Shift+Right          | Jump 1 s                                             |
+| `[` / `]`                         | Previous / next robot-mode change                    |
+| G                                 | Go to a typed time                                   |
+| B                                 | Bookmark at the cursor                               |
+| Esc                               | Clear the selection and the cursor                   |
+| M                                 | Zoom to the match                                    |
+| F                                 | Zoom to the whole log                                |
+| A / T / E / S                     | Zoom to auto / teleop / enabled / the selection      |
+| = / -                             | Zoom in / out (time)                                 |
+| Ctrl+Z / Ctrl+Shift+Z             | Undo / redo                                          |
+| Ctrl+O                            | Open logs                                            |
+| Ctrl+S                            | Save the layout as a preset (updates the active one) |
+| Ctrl+E                            | Export CSV                                           |
+| Ctrl+Shift+C                      | Copy the active panel as an image                    |
+| Ctrl+B                            | Show / hide the field sidebar                        |
+| Ctrl+T                            | Cycle the timeline height                            |
+| Ctrl+Enter                        | Maximize / restore the active panel                  |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | Panels / Video review / Power / Robot setup          |
+| P                                 | Power view                                           |
+| Ctrl+Shift+P                      | Potato mode                                          |
+| Ctrl+Shift+N                      | New window on the same logs and time                 |
+| Ctrl+,                            | Settings                                             |
+| ?                                 | Guide, shortcuts and tips                            |
+| F1                                | Open the guide                                       |
 
 **Number boxes take math.** Anywhere you type a number (part sizes and positions, robot size, camera mounts, graph limits, thresholds, offsets, full-scale speed), you can type a calculation instead: `0.09448 * 360`, `(27 + 3) / 39.37`, `2^12`, `sqrt(2) / 2`, `pi / 4`. It works out when you press Enter or leave the box, and the box then shows the result. It knows `+ - * / % ^`, parentheses, `pi`, and `sqrt abs sin cos tan asin acos atan round floor ceil min max hypot atan2` (angles in radians). Text that is not a number is marked red and changes nothing; Esc puts the old value back. **The box remembers the math:** while its value is still what the math gave, the number is underlined with dots and its tooltip shows the math; click into the box and the math is back, ready to edit. It is remembered per box (this part's position, this robot's length) across restarts. Time boxes (the timeline's `t =` and zoom boxes, the sync view) keep their formats such as `1:30` and `500ms`, and take math in seconds too: `60 + 12.5`.
 
@@ -610,36 +629,36 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 
 ## 16. Mouse gestures that are easy to miss
 
-| Where | Gesture | Does |
-|---|---|---|
-| Overview strip | click its label (Match / Whole log) | switch what the timeline covers |
-| Overview strip | drag a grip / the middle | resize / move the visible window (snaps; Alt: none) |
-| Timeline lanes | press / drag | place / scrub the cursor (snaps; Alt: none) |
-| Timeline lanes | Shift-drag | select a range; drag its edge grips to adjust |
-| Timeline lanes | Alt-drag a log's lane | nudge that log's alignment |
-| Timeline | drag the time scale, or middle-drag | pan |
-| Timeline | double-click | show everything it covers |
-| Timeline | Alt-click a track label / "Bookmarks" | remove that track / all bookmarks |
-| Timeline | drag / double-click its top edge | resize / automatic height |
-| Header | click a log's dot / name | hide or show it / make it primary |
-| Field list | type a type, then Tab | filter by that type |
-| Field list | Ctrl-click / Shift-click / drag a folder | select some / a range / add a whole folder |
-| Field list | double-click a field | add it to the active panel |
-| Field list | drag / double-click its right edge | resize / default width |
-| Grid | double-click a tab | maximize / restore that panel |
-| Grid | drop fields on an empty spot | create the right panel for them |
-| Any panel | Shift-click the picture button | save a PNG instead of copying |
-| Graph | wheel / drag on an axis | zoom / pan that axis only |
-| Graph | double-click | back to auto-fit |
-| Graph | click the legend strip | open the full legend |
-| 2D field | wheel / drag / double-click | zoom / pan / fit (zoom out and pan past the field freely) |
-| Video (panel and sync view) | wheel / drag / double-click on the picture | zoom / pan / fit, like the 2D field |
-| Commands | click a run | go to where it started |
-| Console, Compare, Statistics, Power, Moments | click a line or value | go to that moment |
-| Robot editor | drag the round marker (Alt-drag when it sits at the part's center) | move the pivot |
-| Robot editor | wheel / drag empty space / double-click empty space | zoom / move the view / fit the robot |
-| Sync view | wheel on the video timeline | zoom down to single frames |
-| Sync view | Alt while picking on the log strip | no snapping to markers |
+| Where                                        | Gesture                                                            | Does                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| Overview strip                               | click its label (Match / Whole log)                                | switch what the timeline covers                           |
+| Overview strip                               | drag a grip / the middle                                           | resize / move the visible window (snaps; Alt: none)       |
+| Timeline lanes                               | press / drag                                                       | place / scrub the cursor (snaps; Alt: none)               |
+| Timeline lanes                               | Shift-drag                                                         | select a range; drag its edge grips to adjust             |
+| Timeline lanes                               | Alt-drag a log's lane                                              | nudge that log's alignment                                |
+| Timeline                                     | drag the time scale, or middle-drag                                | pan                                                       |
+| Timeline                                     | double-click                                                       | show everything it covers                                 |
+| Timeline                                     | Alt-click a track label / "Bookmarks"                              | remove that track / all bookmarks                         |
+| Timeline                                     | drag / double-click its top edge                                   | resize / automatic height                                 |
+| Header                                       | click a log's dot / name                                           | hide or show it / make it primary                         |
+| Field list                                   | type a type, then Tab                                              | filter by that type                                       |
+| Field list                                   | Ctrl-click / Shift-click / drag a folder                           | select some / a range / add a whole folder                |
+| Field list                                   | double-click a field                                               | add it to the active panel                                |
+| Field list                                   | drag / double-click its right edge                                 | resize / default width                                    |
+| Grid                                         | double-click a tab                                                 | maximize / restore that panel                             |
+| Grid                                         | drop fields on an empty spot                                       | create the right panel for them                           |
+| Any panel                                    | Shift-click the picture button                                     | save a PNG instead of copying                             |
+| Graph                                        | wheel / drag on an axis                                            | zoom / pan that axis only                                 |
+| Graph                                        | double-click                                                       | back to auto-fit                                          |
+| Graph                                        | click the legend strip                                             | open the full legend                                      |
+| 2D field                                     | wheel / drag / double-click                                        | zoom / pan / fit (zoom out and pan past the field freely) |
+| Video (panel and sync view)                  | wheel / drag / double-click on the picture                         | zoom / pan / fit, like the 2D field                       |
+| Commands                                     | click a run                                                        | go to where it started                                    |
+| Console, Compare, Statistics, Power, Moments | click a line or value                                              | go to that moment                                         |
+| Robot editor                                 | drag the round marker (Alt-drag when it sits at the part's center) | move the pivot                                            |
+| Robot editor                                 | wheel / drag empty space / double-click empty space                | zoom / move the view / fit the robot                      |
+| Sync view                                    | wheel on the video timeline                                        | zoom down to single frames                                |
+| Sync view                                    | Alt while picking on the log strip                                 | no snapping to markers                                    |
 
 ## 17. Where things are stored
 
@@ -655,6 +674,7 @@ On this computer only (nothing is sent anywhere):
   - declined video offers.
 
   A robot profile export is the way to move a setup to another computer.
+
 - **The app's data folder:** custom field pictures, and the chosen videos folder.
 - With several windows open, only the first one saves the layout and the session (section 9).
 - Logs and videos stay where they are; Brownout remembers their paths. If a video moves, the panel asks for it again and keeps the sync.
