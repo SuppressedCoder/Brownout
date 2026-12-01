@@ -114,6 +114,22 @@ code {
 }
 .log-chip .chip-name {
   cursor: pointer;
+  /* centered on the dot by its capital letters, not by the font's box (which sits the letters
+     about a pixel high in Inter); the star is an icon and is already centered */
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  position: relative;
+  top: 1px;
+}
+.log-chip .chip-name .primary-star {
+  position: relative;
+  top: -1px;
+}
+/* as tall as the capital letters beside it (9 px at 12.5 px Inter), so the two share a middle row */
+.log-chip .dot {
+  width: 9px;
+  height: 9px;
 }
 /* the full name from the file ("NYROC Q12") beside the simple name ("Match 1") */
 .log-chip .chip-full {
