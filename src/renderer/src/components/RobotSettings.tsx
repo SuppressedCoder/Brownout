@@ -122,11 +122,11 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
     <div className="setup-profile" data-testid="robot-settings">
       <div className="profile-bar">
         <select
-          className="tool-select"
+          className="profile-pick"
           value={profile.id}
           onChange={(e) => onProfile(e.target.value)}
           data-testid="profile-select"
-          title="The robot profile shown here"
+          title="The robot profile shown here. Profiles are saved on this computer; export one to share it."
         >
           {state.profiles.map((p) => (
             <option key={p.id} value={p.id}>
@@ -134,7 +134,14 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
             </option>
           ))}
         </select>
-        <MenuButton label={<span>Profile</span>} title="New, duplicate, rename, export, import or delete robot profiles" testId="profile-menu">
+        <span className="profile-used">{mine.length ? `Used by ${mine.map((l) => l.name).join(', ')}` : 'No open log uses it'}</span>
+        <MenuButton
+          label={<Icon name="more" />}
+          className="icon-only"
+          align="right"
+          title="Profile: new, duplicate, rename, export to share it, import or delete"
+          testId="profile-menu"
+        >
           {(close) => (
             <>
               <MenuItem icon="plus" label="New profile…" onClick={() => (close(), void create())} testId="profile-new" />
@@ -144,7 +151,7 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
               <MenuItem
                 icon="download"
                 label="Export…"
-                description="The whole profile as one file, pictures included, to share with the team"
+                description="Profiles are saved on this computer. Export one as a file, pictures included, to share it with the team"
                 onClick={() => (close(), void exportProfile(profile))}
                 testId="profile-export"
               />
@@ -159,9 +166,6 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
             </>
           )}
         </MenuButton>
-      </div>
-      <div className="setting-help">
-        {mine.length ? `Used by ${mine.map((l) => l.name).join(', ')}.` : 'No open log uses this profile.'} Saved on this computer; export it to share it.
       </div>
       {missing.length > 0 && (
         <div className="keybind-note" data-testid="profile-missing">
@@ -263,14 +267,16 @@ export function RobotSection({ profile }: { profile: RobotProfile }) {
 }
 
 /** The field playing a role for this robot: what Brownout finds by name, or the one you picked (with a clear button). */
-export function RoleSlot({ profile, role }: { profile: RobotProfile; role: Role }) {
+export function RoleSlot({ profile, role, label, row }: { profile: RobotProfile; role: Role; label?: string; row?: boolean }) {
   const logs = useStore(sessionStore, (s) => s.logs);
   const mine = logs.filter((l) => l.profileId === profile.id);
   const own = profile.roleOverrides[role];
   const found = mine.map((l) => l.roles[role]).find(Boolean);
   return (
     <FieldSlot
-      label={ROLE_LABELS[role]}
+      label={label ?? ROLE_LABELS[role]}
+      row={row}
+      placeholder={row ? 'Not set' : undefined}
       spec={{ types: roleTypes(role) }}
       value={own ?? found}
       logs={mine}
@@ -305,7 +311,7 @@ export function NamesSection({ profile }: { profile: RobotProfile }) {
             {open && (
               <div className="slot-stack">
                 {g.roles.map((r) => (
-                  <RoleSlot key={r} profile={profile} role={r} />
+                  <RoleSlot key={r} profile={profile} role={r} row />
                 ))}
               </div>
             )}

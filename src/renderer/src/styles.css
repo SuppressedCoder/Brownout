@@ -415,31 +415,156 @@ code {
   border-bottom: 1px solid var(--line);
 }
 .setup-profile .profile-bar {
-  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
 }
+/* the profile's name is the menu that picks it */
+.profile-pick {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 4px;
+  color: var(--strong);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-pick:hover {
+  border-color: var(--line);
+}
+.profile-pick option {
+  background: var(--bg2);
+  color: var(--fg);
+  font-weight: 400;
+}
+.profile-used {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* one row of tabs, underlined; they share the width so none wraps */
 .rs-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px 6px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--line);
 }
 .rs-tab {
+  flex: 1 1 0;
+  min-width: 0;
   background: none;
   border: none;
-  border-radius: 6px;
-  padding: 3px 10px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 7px 2px 6px;
   color: var(--fg2);
-  font-size: 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .rs-tab:hover {
+  color: var(--fg);
+}
+.rs-tab.active {
+  color: var(--strong);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+/* Field tab: a summary, then groups of one-line rows */
+.setup-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 4px 0 4px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--bg3);
+  font-size: 12.5px;
+}
+.setup-gaps {
+  color: var(--warn-text);
+}
+.setup-group {
+  padding: 6px 0 4px;
+}
+.setup-group h4 {
+  margin: 4px 0 2px;
+  color: var(--fg2);
+  font-size: 12.5px;
+}
+.setup-group > .fslot-wrap.row,
+.cam-fold-body > .fslot-wrap.row {
+  margin: 1px 0;
+}
+.cam-fold {
+  margin: 2px 0;
+}
+.cam-fold-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 4px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.cam-fold-head:hover {
   background: var(--hover-bg);
 }
-/* the tab you are on: lit the same way as the header's view switch */
-.rs-tab.active {
-  background: var(--accent);
-  color: var(--on-accent);
+.cam-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cam-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cam-tags {
+  display: flex;
+  gap: 3px;
+}
+.cam-tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: var(--bg3);
+}
+.cam-tag.off {
+  background: none;
+  border: 1px dashed var(--line);
+  color: var(--fg2);
+}
+.cam-fold-body {
+  padding-left: 18px;
+}
+.setup-hint {
+  color: var(--fg2);
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.rs-body.scroll {
+  overflow-x: hidden;
 }
 .rs-body {
   flex: 1;
@@ -2977,6 +3102,37 @@ h4 {
 .fslot-wrap.inline {
   flex-direction: row;
   align-items: center;
+}
+/* one line: label | field name. The folder and the types are in the tooltip */
+.fslot-wrap.row {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+}
+.fslot-wrap.row .fslot-name {
+  max-width: 100%;
+  font-size: 12.5px;
+}
+.fslot-wrap.row .fslot {
+  min-height: 26px;
+  padding: 2px 8px;
+}
+.fslot-wrap.row .fslot.filled {
+  border-color: transparent;
+  background: transparent;
+}
+.fslot-wrap.row .fslot.filled:hover,
+.fslot-wrap.row .fslot.filled:focus-visible {
+  border-color: var(--line);
+  background: var(--bg2);
+}
+.fslot-wrap.row .fslot:not(.typing) .key-folder {
+  display: none;
+}
+.fslot-wrap.row .fslot-tip {
+  right: -1px;
+  white-space: normal;
 }
 .fslot-label {
   display: flex;

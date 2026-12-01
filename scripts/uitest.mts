@@ -1233,6 +1233,12 @@ async function main() {
   check('...and which profile each open log uses', (await page.locator('[data-testid=robot-setup] .rs-body .setting-row select').count()) >= 2);
   await page.locator('[data-testid=setup-tab-field]').click();
   await page.screenshot({ path: resolve(outDir, 'ui-robot-setup.png') });
+  check(
+    'Robot setup: the tabs fit one row, and the Field tab sums up what is set',
+    ((await page.locator('[data-testid=robot-setup] .rs-tabs').evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 34 &&
+      /\d+ of 7 set/.test(await page.locator('[data-testid=setup-summary]').innerText()),
+    await page.locator('[data-testid=setup-summary]').innerText(),
+  );
   // drag the robot's pose onto the field: a menu at the drop point asks what it is
   {
     const search = page.locator('[data-testid=field-search-input]');
@@ -1250,8 +1256,9 @@ async function main() {
       offered.some((t) => t.includes('The robot’s position')) &&
         offered.some((t) => t.includes('where it thinks the robot is')) &&
         (await state<string | undefined>(page, 's.profileStore.get().profiles[0].roleOverrides.robotPose')) === '/RealOutputs/Odometry/Robot' &&
-        // the box shows the folder and the name in two spans
-        ((await page.locator('[data-testid=role-robotPose-box]').innerText()) ?? '').replace(/\s+/g, '').includes('Odometry/Robot'),
+        // a row shows the field's own name; its full name and the types it takes are in the tooltip
+        (await page.locator('[data-testid=role-robotPose-box]').innerText()).trim() === 'Robot' &&
+        ((await page.locator('[data-testid=role-robotPose-box]').getAttribute('title')) ?? '').startsWith('/RealOutputs/Odometry/Robot\nTakes '),
       offered.join(' | '),
     );
     await page.locator('[data-testid=role-robotPose-box]').hover();

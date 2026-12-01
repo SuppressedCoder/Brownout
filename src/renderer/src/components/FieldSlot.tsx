@@ -107,6 +107,7 @@ export function FieldSlot({
   panel,
   placeholder = 'none',
   className = '',
+  row,
 }: {
   /** What the box is for, on the label line. */
   label?: ReactNode;
@@ -125,6 +126,8 @@ export function FieldSlot({
   /** What an empty box says. */
   placeholder?: ReactNode;
   className?: string;
+  /** One line: the label on the left, the field's own name on the right; its folder and the types it takes are in the tooltip. */
+  row?: boolean;
 }) {
   const allLogs = useStore(sessionStore, (s) => s.logs);
   const logs = logsProp ?? allLogs;
@@ -189,14 +192,22 @@ export function FieldSlot({
 
   const state = typing ? 'typing' : overBad ? 'bad' : overOk ? 'over' : fit === 'ok' ? 'lit' : miss.length ? 'missing' : value ? 'filled' : 'empty';
   const shown = overOk ? over!.key : value;
-  const title = typing ? undefined : overBad || reason ? (reason ?? undefined) : miss.length ? `${value}\n${missingText(miss, logs)}` : value;
+  const plain = typing ? undefined : overBad || reason ? (reason ?? undefined) : miss.length ? `${value}\n${missingText(miss, logs)}` : value;
+  // a row leaves out the list of types; the tooltip carries it
+  const title = row && types && !typing && !overBad && !reason ? [plain, `Takes ${types}`].filter(Boolean).join('\n') : plain;
 
   return (
-    <div className={`fslot-wrap${inline ? ' inline' : ''}${state === 'bad' || reason ? ' bad' : ''} ${className}`} data-testid={testId} data-state={state}>
+    <div
+      className={`fslot-wrap${inline ? ' inline' : ''}${row ? ' row' : ''}${state === 'bad' || reason ? ' bad' : ''} ${className}`}
+      data-testid={testId}
+      data-state={state}
+    >
       {!inline && (label || types) && (
         <div className="fslot-label">
-          <span className="fslot-name">{label}</span>
-          {types && (
+          <span className="fslot-name" title={row && types ? `Takes ${types}` : undefined}>
+            {label}
+          </span>
+          {types && !row && (
             <span className="fslot-types" title={types}>
               {types}
             </span>

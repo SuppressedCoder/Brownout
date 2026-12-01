@@ -37,6 +37,7 @@ import type { IconName } from '../lib/icons';
 import { ProfileBar, RobotSection, NamesSection, LogsSection, RoleSlot } from './RobotSettings';
 import { CameraEditor, CAMERA_SLOTS, ANY_CAMERA_FIELD, cameraPatchFor } from './CameraEditor';
 import { SubsystemEditor } from './SubsystemEditor';
+import { Icon } from './Icon';
 import { guessUnit, ANGLE } from './RobotEditor';
 import { FieldSlot } from './FieldSlot';
 
@@ -44,11 +45,11 @@ const FIELD = `${VIEW_PANEL_PREFIX}setup-field`;
 
 type Tab = 'field' | 'robot' | 'cameras' | 'power' | 'names' | 'logs';
 const TABS: [Tab, string][] = [
-  ['field', 'On the field'],
+  ['field', 'Field'],
   ['robot', 'Robot'],
   ['cameras', 'Cameras'],
   ['power', 'Power'],
-  ['names', 'Field names'],
+  ['names', 'Names'],
   ['logs', 'Logs'],
 ];
 
@@ -347,10 +348,49 @@ function DropMenu({
 // ---------------------------------------------------------------------------
 // On the field: what the field shows, and where it comes from
 
+/** "Field" groups what the field draws by what you check, one line each, with short labels inside a group. */
+const FIELD_GROUPS: [string, [Role, string][]][] = [
+  [
+    'Robot',
+    [
+      ['robotPose', 'Position'],
+      ['chassisSpeeds', 'Chassis speeds'],
+    ],
+  ],
+  [
+    'Path',
+    [
+      ['activePath', 'Active path'],
+      ['targetPose', 'Target pose'],
+    ],
+  ],
+  [
+    'Swerve',
+    [
+      ['swerveMeasured', 'Measured'],
+      ['swerveSetpoint', 'Setpoint'],
+    ],
+  ],
+];
+const SHORT_LABEL: Partial<Record<Role, string>> = Object.fromEntries([...FIELD_GROUPS.flatMap(([, rows]) => rows), ['visionPose', 'Combined estimate']]);
+/** The short names of a camera's fields, on its folded line. */
+const CAMERA_TAG: Record<string, string> = { poseKey: 'Estimate', tagIdsKey: 'IDs', tagPosesKey: 'Positions' };
+
 function OnTheField({ profile }: { profile: RobotProfile }) {
   const logs = useStore(sessionStore, (s) => s.logs);
   const mine = logs.filter((l) => l.profileId === profile.id);
   const cams = camerasOf(profile);
+  // cameras fold to one line each; a robot with one camera shows it open
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(cams.length === 1 ? [cams[0].id] : []));
+  const toggle = (id: string) =>
+    setOpen((o) => {
+      const n = new Set(o);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const valueOf = (r: Role) => profile.roleOverrides[r] ?? mine.map((l) => l.roles[r]).find(Boolean);
+  const unset = FIELD_ROLES.filter((r) => !valueOf(r));
   const setLink = (id: string, key: string | null) =>
     updateProfile(profile.id, (p) => ({
       layers: p.layers.map((x) =>
@@ -367,48 +407,84 @@ function OnTheField({ profile }: { profile: RobotProfile }) {
     }));
   return (
     <div className="on-field" data-testid="on-the-field">
-      <h3>Robot and paths</h3>
-      <div className="slot-stack">
-        {FIELD_ROLES.map((r) => (
-          <RoleSlot key={r} profile={profile} role={r} />
-        ))}
+      <div className={`setup-summary${unset.length ? ' gaps' : ''}`} data-testid="setup-summary">
+        {mine.length === 0 ? (
+          'Open a log from this robot to see what it logs.'
+        ) : (
+          <>
+            <span>
+              {FIELD_ROLES.length - unset.length} of {FIELD_ROLES.length} set, {cams.length} camera{cams.length === 1 ? '' : 's'}.
+            </span>
+            {unset.length > 0 && <span className="setup-gaps">Not set: {unset.map((r) => SHORT_LABEL[r] ?? ROLE_LABELS[r]).join(', ')}.</span>}
+          </>
+        )}
       </div>
-      <h3>Cameras</h3>
-      {cams.map((c) => (
-        <div className="slot-card" key={c.id} data-camera={c.name}>
-          <div className="slot-card-head">
-            <span className="dot" style={{ background: c.color }} />
-            {c.name}
-          </div>
-          <div className="slot-stack">
-            {CAMERA_SLOTS.map((s) => (
-              <FieldSlot
-                key={s.slot}
-                label={s.label}
-                spec={s.spec}
-                value={c[s.slot]}
-                logs={mine}
-                onPick={(key) => void setCamera(profile, c.id, { [s.slot]: key })}
-                onClear={c[s.slot] ? () => void setCamera(profile, c.id, { [s.slot]: undefined }) : undefined}
-                testId={`cam-${s.slot}`}
-              />
-            ))}
-          </div>
-        </div>
+      {FIELD_GROUPS.map(([title, rows]) => (
+        <section className="setup-group" key={title}>
+          <h4>{title}</h4>
+          {rows.map(([r, label]) => (
+            <RoleSlot key={r} profile={profile} role={r} label={label} row />
+          ))}
+        </section>
       ))}
-      <FieldSlot
-        label="Add a camera"
-        spec={ANY_CAMERA_FIELD}
-        value={undefined}
-        onPick={(_key, f) => void setCamera(profile, null, cameraPatchFor(f))}
-        testId="add-camera-slot"
-      />
-      <h3>Turning parts</h3>
-      <div className="slot-stack">
+      <section className="setup-group">
+        <h4>Vision</h4>
+        <RoleSlot profile={profile} role="visionPose" label="Combined estimate" row />
+        {cams.map((c) => {
+          const isOpen = open.has(c.id);
+          return (
+            <div className="cam-fold" key={c.id} data-camera={c.name}>
+              <button className="cam-fold-head" onClick={() => toggle(c.id)} aria-expanded={isOpen} data-testid="camera-fold">
+                <span className="cam-swatch" style={{ background: c.color }} />
+                <span className="cam-name">{c.name}</span>
+                <span className="cam-tags">
+                  {CAMERA_SLOTS.map((s) => (
+                    <span key={s.slot} className={`cam-tag${c[s.slot] ? '' : ' off'}`} title={c[s.slot] ? `${s.label}: ${c[s.slot]}` : `${s.label}: not set`}>
+                      {CAMERA_TAG[s.slot]}
+                    </span>
+                  ))}
+                </span>
+                <Icon name={isOpen ? 'chevronDown' : 'chevronRight'} size={10} />
+              </button>
+              {isOpen && (
+                <div className="cam-fold-body">
+                  {CAMERA_SLOTS.map((s) => (
+                    <FieldSlot
+                      key={s.slot}
+                      row
+                      label={s.label}
+                      placeholder="Not set"
+                      spec={s.spec}
+                      value={c[s.slot]}
+                      logs={mine}
+                      onPick={(key) => void setCamera(profile, c.id, { [s.slot]: key })}
+                      onClear={c[s.slot] ? () => void setCamera(profile, c.id, { [s.slot]: undefined }) : undefined}
+                      testId={`cam-${s.slot}`}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        <FieldSlot
+          row
+          label="Add a camera"
+          placeholder="Drop or type any camera field"
+          spec={ANY_CAMERA_FIELD}
+          value={undefined}
+          onPick={(_key, f) => void setCamera(profile, null, cameraPatchFor(f))}
+          testId="add-camera-slot"
+        />
+      </section>
+      <section className="setup-group">
+        <h4>Turning parts</h4>
         {profile.layers.map((l) => (
           <FieldSlot
             key={l.id}
-            label={`${l.name} turns with`}
+            row
+            label={l.name}
+            placeholder="Not set"
             spec={ANGLE}
             value={l.link?.key}
             logs={mine}
@@ -417,8 +493,17 @@ function OnTheField({ profile }: { profile: RobotProfile }) {
             testId="part-link"
           />
         ))}
-        <FieldSlot label="Add a turning part" spec={ANGLE} value={undefined} onPick={(key) => addTurningPart(profile, key)} testId="add-part-slot" />
-      </div>
+        <FieldSlot
+          row
+          label="Add a part"
+          placeholder="Drop or type an angle"
+          spec={ANGLE}
+          value={undefined}
+          onPick={(key) => addTurningPart(profile, key)}
+          testId="add-part-slot"
+        />
+      </section>
+      <p className="setup-hint">Drag a field onto the field, or onto a row here. Rows that can take it light up; hover a row for its full name.</p>
     </div>
   );
 }

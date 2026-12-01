@@ -436,7 +436,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
 ## 10. Things Brownout works out for you
 
 - **Robot state and match info** (enabled, auto, teleop, event, match number, alliance) from whichever logger wrote the file: AdvantageKit, DataLogManager, the 2027 Driver Station.
-- **Fields by role:** battery voltage, total current, PDH channels, robot pose, swerve states, chassis speeds, the active path and target, loop time, CAN use and more. A wrong guess is corrected once (drop the right field on the field in Robot setup, or Log info & health, or Robot setup, Field names) and remembered for that robot.
+- **Fields by role:** battery voltage, total current, PDH channels, robot pose, swerve states, chassis speeds, the active path and target, loop time, CAN use and more. A wrong guess is corrected once (drop the right field on the field in Robot setup, or Log info & health, or Robot setup, Names) and remembered for that robot.
 - **Cameras** from field names (AdvantageKit's vision template, Limelight `botpose` arrays). Each camera gets fields for the tags it sees, how many, and its estimate error (`/Brownout/Vision/<camera>/...`).
 - **Commands, the controller, PathPlanner paths and the auto routine**, from their usual field names.
 - **Events:** brownouts, program restarts (not the normal start-up), loop overruns (naming the slowest part), errors, warnings (repeats grouped), alerts, connection losses.
@@ -497,10 +497,10 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 ```
 +-----------+----------------------------------+----------------------+
 | field     |   the 2D field                   | profile: My robot    |
-| list      |     [robot] ---- tag 12          | On the field | Robot |
-| (drag     |                                  | Cameras | Power ...  |
-|  from     |   drop a field here: what is it? | Robot pose  Pose2d   |
-|  here)    |                                  | [Odometry/Robot    ] |
+| list      |     [robot] ---- tag 12          | Field Robot Cameras..|
+| (drag     |                                  | 6 of 7 set           |
+|  from     |   drop a field here: what is it? | Robot                |
+|  here)    |                                  | Position     Robot   |
 +-----------+----------------------------------+----------------------+
 | timeline                                                            |
 +---------------------------------------------------------------------+
@@ -513,12 +513,16 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - a number (an angle): **turns a part of the robot** (one of the parts, or a new bar at the center); radians, degrees or rotations are guessed from the name;
   - swerve module states (measured or setpoints) and chassis speeds.
   The answer goes into the profile, so every log from this robot follows, and the field shows it at once. The first camera you drop keeps the cameras Brownout found by name.
-- **On the field** (tab): a field box for everything the field shows: the robot pose, path, target and vision estimate, swerve states and chassis speeds; each camera's estimate, tag IDs and tag positions, and **Add a camera** (drop any camera field on it to make a new camera); each part's angle, and **Add a turning part**. Drop on the box, or click it and type (see Field boxes in section 6).
-- **Profile** (top): which profile is shown; its menu makes a new one, duplicates, renames, exports, imports or deletes. It says which open logs use it, and warns when the profile names fields the open logs do not have.
+- **Field** (tab): everything the field shows, one line each: a label on the left and the field's own name on the right. Hover a line for the full name and the types it takes. It starts with a summary ("6 of 7 set, 2 cameras. Not set: Chassis speeds."), then groups:
+  - **Robot:** position, chassis speeds; **Path:** active path, target pose; **Swerve:** measured, setpoint;
+  - **Vision:** the combined estimate, then one folded line per camera showing which of its fields it logs (Estimate, IDs, Positions); click a camera to open its three fields. **Add a camera** takes any camera field and makes a new camera;
+  - **Turning parts:** each part's angle, and **Add a part**.
+  An empty line says "Not set" in a dashed box. Drop on a line, or click it and type (see Field boxes in section 6).
+- **Profile** (top): the profile's name is the menu that picks it, next to which open logs use it; the more button makes a new one, duplicates, renames, exports (to share it; profiles are saved on this computer), imports or deletes. It warns when the profile names fields the open logs do not have.
 - **Robot** (tab): **size** with bumpers (no upper limit), **Edit the parts** (the robot editor, below), **swerve module order and full-scale speed**;
 - **Cameras** (tab): the camera editor, below;
 - **Power** (tab): the power subsystems, below;
-- **Field names** (tab): every field Brownout looks for by name, in folding groups (Power, Code and health, On the field), each a field box showing what it found. Drop or type the right field on a wrong guess; the clear button goes back to finding it by name;
+- **Names** (tab): every field Brownout looks for by name, in folding groups (Power, Code and health, On the field), one line each showing what it found. Drop or type the right field on a wrong guess; the clear button goes back to finding it by name;
 - **Logs** (tab): which profile each open log uses (chosen per log and remembered per file; otherwise the best match of field names, else the last one used; several profiles are fine, for a practice robot), and the **favorite fields**;
 - the **controller layout** is set in the Controller panel;
 - **power subsystems** (subsystem editor):
