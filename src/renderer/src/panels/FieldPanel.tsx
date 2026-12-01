@@ -269,7 +269,7 @@ export function FieldDisplayOptions({ id }: { id: string }) {
         <div className="sheet-actions">
           <button
             className="btn"
-            onClick={() => uiStore.set({ robotEditorFor: profileId })}
+            onClick={() => uiStore.set({ robotEditorFor: profileId, panelSheetFor: null })}
             title="Add shapes, pictures or SVGs to the robot, and link parts to logged angles"
           >
             <Icon name="robot" size={13} /> Edit the robot
@@ -311,7 +311,7 @@ export function FieldDisplayOptions({ id }: { id: string }) {
         <div className="sheet-actions">
           <button
             className="btn"
-            onClick={() => uiStore.set({ camerasFor: profileId })}
+            onClick={() => uiStore.set({ camerasFor: profileId, panelSheetFor: null })}
             title="Which fields each camera logs, its color and where it is mounted"
             data-testid="field-setup-cameras"
           >

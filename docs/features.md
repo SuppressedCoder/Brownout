@@ -231,11 +231,10 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 - **Add panel** (header) adds any panel type. New panels open as tabs in the active group.
 - **Panel numbers:** each panel's tab starts with its number in an outlined square, counted in reading order. The field list shows the same squares next to each field the panel shows.
 - **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup.
-- **The strip is one row.** When a panel has more fields than fit, the last chip that fits is shortened (its name loses the start of its folder first), the rest are left out, and right after the last chip comes **+N more** (or **All fields** when only + Field is cut off). Click it to open the panel's **options sheet**:
-  - it opens beside the panel and doesn't block the window, so the panel shows every change at once and you can still drag fields in from the field list;
-  - **every field on its own line**, with its full name, line, axis button and remove button; drop a field on a line to swap it, on its top or bottom edge to put it above or below, or press **+ Field** and type;
-  - the panel's own options, where it has any (the 2D field's Display options);
-  - **Esc** or the close button puts it away; click **+N more** again to close it too.
+- **The strip is one row.** When a panel has more fields than fit, the last chip that fits is shortened (its name loses the start of its folder first), the rest are left out, and right after the last chip comes **+N more** (or **All fields** when only + Field is cut off). Click it to open the panel's **options view**, which covers the window like the video sync view:
+  - on the left, the panel itself, large and live, so every change shows at once;
+  - on the right, **every field on its own line**, with its full name, line, axis button and remove button (press **+ Field** and type to add one; to drag fields in, close the view and drop them on the panel), and the panel's own options where it has any (the 2D field's Display options);
+  - **Done**, **Esc** or a click outside closes it.
 - While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
 - **Arrange:** drag a panel's tab onto another panel's edge to split it, or onto its tabs to stack it. Drag the borders between panels to resize them.
 - **Maximize one panel:** the button at its top right (it shows on hover), **double-click its tab**, or **Ctrl+Enter**. The same again restores it. The timeline stays visible, and maximizing never marks a preset as changed.
@@ -300,7 +299,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **robots:** one per log, sized from the robot profile, bumpers in the alliance color, with a trail (the trail menu sets how long). The robot's parts from the robot editor turn with their logged angles;
   - **+ Field** under its tab adds other positions (a vision estimate, a setpoint), drawn as labeled ghosts;
   - **zoom and pan:** the wheel zooms (also out past the field), a drag pans (also off the field), double-click or **Fit** shows the whole field again. The view never zooms or recenters by itself;
-  - **Display** opens all of the field's options in one click, in a sheet beside the panel (the field updates as you change them; Esc closes it). Grouped:
+  - **Display** opens all of the field's options in one click, in a full view like the video sync: the field large on the left, the options on the right (the field updates as you change them; Done or Esc closes it). Grouped:
     - **Field:** the season, the field picture and its brightness, the tag map (welded or AndyMark), load or remove your own field picture;
     - **Robot:** robot names; **robot parts** (hide them all, or each part by name); how long the trail is; **Edit the robot**;
     - **Path:** the active path and the target pose (PathPlanner);

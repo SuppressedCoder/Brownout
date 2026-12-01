@@ -149,7 +149,7 @@ export function toggleAxis(id: string, key: string): void {
 
 /** Open Robot setup at what the field shows (the 2D field's robot, path and cameras come from the robot profile). */
 export function openFieldSetup(): void {
-  uiStore.set({ setupTab: 'field' });
+  uiStore.set({ setupTab: 'field', panelSheetFor: null });
   showView('robot');
 }
 

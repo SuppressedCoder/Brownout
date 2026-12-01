@@ -1012,7 +1012,7 @@ async function main() {
       const listed = await page.locator('[data-testid=panel-sheet] [data-testid=sheet-list] [data-testid=fchip]').count();
       check('"+N more" opens the panel\'s sheet with every field on its own line', listed === 12, String(listed));
       await page.screenshot({ path: resolve(outDir, 'ui-strip-sheet.png') });
-      await page.locator('[data-testid=panel-sheet] [data-testid=fchip]').nth(11).locator('.chip-btn[title=Remove]').click();
+      await page.locator('[data-testid=panel-sheet] [data-testid=sheet-list] [data-testid=fchip]').nth(11).locator('.chip-btn[title=Remove]').click();
       check('...where a field can be removed', (await seriesOf(gid)).length === 11);
       await page.locator('[data-testid=panel-sheet-close]').click();
       check('...and the close button puts it away', (await page.locator('[data-testid=panel-sheet]').count()) === 0);
@@ -1387,8 +1387,10 @@ async function main() {
       const vp = (await page.evaluate('[innerWidth, innerHeight]')) as [number, number];
       const groups = await page.locator('[data-testid=panel-sheet] .sheet-section h4').allInnerTexts();
       check(
-        'one click on Display opens the field options in a sheet, grouped, fully on screen',
-        sb.x >= 0 &&
+        'one click on Display opens a full view like the video sync: the field large on the left, the options grouped on the right',
+        (await page.locator('[data-testid=panel-sheet-preview] .field-panel canvas').count()) === 1 &&
+          sb.width > vp[0] * 0.85 &&
+          sb.x >= 0 &&
           sb.y >= 0 &&
           sb.x + sb.width <= vp[0] &&
           sb.y + sb.height <= vp[1] &&

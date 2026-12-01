@@ -3576,37 +3576,47 @@ h4 {
   border-color: var(--accent);
 }
 
-/* a panel's options sheet (components/PanelSheet.tsx): beside the panel, not blocking the window */
-.panel-sheet {
-  position: fixed;
-  z-index: 900;
-  width: 340px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bg2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+/* a panel's options view (components/PanelSheet.tsx): the panel large on the left, its options on the right */
+.modal.panel-sheet-modal {
+  width: 94vw;
+  height: 92vh;
+  max-height: 92vh;
 }
-.sheet-head {
+.psm-body {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--line);
 }
-.sheet-close {
-  background: none;
+.psm-preview {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border-right: 1px solid var(--line);
+}
+.psm-preview .standalone-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   border: none;
-  color: var(--fg2);
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-  display: inline-flex;
+  border-radius: 0;
 }
-.sheet-close:hover {
-  color: var(--fg);
-  background: var(--bg3);
+.psm-preview .standalone-panel > .panel-frame {
+  flex: 1;
+  min-width: 0;
+}
+/* the fields and the button that opened this view are on the right already */
+.psm-preview .field-strip,
+.psm-preview [data-testid='field-display'] {
+  display: none;
+}
+.psm-side {
+  flex: none;
+  width: 360px;
+}
+@media (max-width: 900px) {
+  .psm-side {
+    width: 300px;
+  }
 }
 .sheet-body {
   overflow-y: auto;
@@ -3698,4 +3708,3 @@ h4 {
 .flist.column .fchip.gap-after::after {
   bottom: -3px;
 }
-
