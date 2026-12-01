@@ -14,7 +14,7 @@ import { settingsStore } from '../state/settings';
 import { useStore } from '../state/store';
 import { formatTime } from '@core/alignment';
 import { EVENT_GLYPHS } from '../lib/colors';
-import { severityColor, toneColor } from '../lib/theme';
+import { severityColor, toneColor, eventColor } from '../lib/theme';
 import { useCursorEffect } from '../lib/useSettled';
 import { Toolbar, ToolButton, ToolInput, ToolSpacer } from '../components/Toolbar';
 import { Icon } from '../components/Icon';
@@ -98,7 +98,7 @@ export function ConsolePanel({ id }: { id: string }) {
             severity: e.kind === 'brownout' ? 'error' : 'warning',
             text: e.text,
             icon: g.icon,
-            glyphColor: toneColor(g.tone),
+            glyphColor: eventColor(e.kind),
           });
         }
       }

@@ -189,7 +189,7 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 **Lanes and tracks:**
 
 - **mode lanes**, one per log: auto, teleop, utility and e-stop as solid bands with their name written inside ("Auto", "Teleop") wherever the band is wide enough; disabled is the faint gap between them. Auto is orange (and striped, for anyone who cannot tell the colors apart), teleop blue, utility purple, an e-stop red. The same colors shade graphs when **Modes** is on. The key at the bottom left repeats them, and Settings has a color for each mode;
-- **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10), each a square badge: red for a brownout or an error, amber for a warning, an overrun or a lost connection, outlined grey for markers that only note a moment. Events too close together to tell apart share one badge, which shows the most serious of them and a count in its corner; a short bar under it in each log's color says which logs they came from. **Hover a badge** to list everything in it: the time, the kind and the message, one line each;
+- **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10), each a 20 px square badge in its own color: brownout red, error orange, warning yellow, alert pink, loop overrun teal, lost connection purple, position and vision blue, program start grey (the same colors mark them in Console & events and Video review). Events too close together to tell apart share one badge, which shows the most serious of them and a count in its corner; a short bar under it in each log's color says which logs they came from. **Hover a badge** to list everything in it: the time, the kind and the message, one line each;
 - **battery strip:** quiet while the voltage is fine, amber below 10.5 V and stronger below 8.5 V, red below the brownout threshold;
 - **bookmarks:** **B** adds one at the cursor with an optional note ("got hit here"). Alt-click the "Bookmarks" label to remove them all;
 - **your tracks:** add any field from the field list (its "Add as a timeline track" button). On/off fields draw as bars, text and state fields as labeled segments, numbers as a color strip, with the value at the cursor at the right. Good for "has a game piece", the superstructure state, the selected auto. Alt-click a track's label to remove it;
@@ -510,6 +510,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
 
 **After syncing**, the video follows the timeline, including the playback speed:
 
+- **hover Synced** for the details (which log, where video 0:00 lands on the timeline, any clock correction); the panel shows only the video's own time under the picture;
 - to fine-tune or change the sync, click **Synced** to open the sync view again: it starts from the saved pairs;
 - dragging the timeline keeps the picture moving. With phone video (few keyframes) it updates several times a second rather than every frame;
 - the panel says when the video starts after, or ended before, the current moment.

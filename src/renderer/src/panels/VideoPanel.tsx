@@ -147,9 +147,11 @@ export function VideoPanel({ id }: { id: string }) {
             active={synced}
             onClick={openSync}
             title={
-              synced
-                ? 'Synced. Open the sync view to change the sync or remove it.'
-                : 'Line the video up with the log: opens the sync view, with frame-by-frame controls next to this log\'s auto and teleop markers'
+              synced && log && entry
+                ? `Synced to ${log.name}: video 0:00 is ${formatTime(entry.logMinusVideo! + log.offset)} on the timeline${
+                    entry.rate ? `; the video's clock runs ${speedNote(entry.rate)}, corrected` : ''
+                  }. Click to change the sync or remove it.`
+                : "Line the video up with the log: opens the sync view, with frame-by-frame controls next to this log's auto and teleop markers"
             }
             testId="video-sync"
           >
@@ -233,16 +235,6 @@ export function VideoPanel({ id }: { id: string }) {
               {clock(videoT)}
               {duration ? ` / ${clock(duration)}` : ''}
             </span>
-            {synced ? (
-              <span className="video-sync" data-testid="video-synced">
-                Synced to <b style={{ color: log.color }}>{log.name}</b>: video 0:00 is {formatTime(entry.logMinusVideo! + log.offset)} on the timeline
-                {entry.rate ? ` · the video's clock runs ${speedNote(entry.rate)}, corrected` : ''}
-              </span>
-            ) : (
-              <span className="hint" data-testid="video-unsynced">
-                Not synced yet. Press Sync to line the video up with the log.
-              </span>
-            )}
           </div>
         </div>
       )}

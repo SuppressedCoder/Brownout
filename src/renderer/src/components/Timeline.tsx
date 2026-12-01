@@ -43,7 +43,7 @@ import { useStore } from '../state/store';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
 import { drawModeBands, drawTimeAxis, drawCursor, hatch } from '../lib/draw';
 import { EVENT_GLYPHS, MODE_LABEL, withAlpha, stringColor, inkOn } from '../lib/colors';
-import { T, modeSolid, toneColor } from '../lib/theme';
+import { T, modeSolid, toneColor, eventColor } from '../lib/theme';
 import { client } from '../worker/client';
 import { visibleIndexRange } from '@core/decimate';
 import { formatTime, parseTimeInput, parseSpanInput, formatSpan } from '@core/alignment';
@@ -67,10 +67,10 @@ const SNAP_PX = 6;
 const LANE_H = 14;
 /** A log's mode lane: tall enough for a readable Auto / Teleop label. */
 const MODE_H = 18;
-/** The events lane: room for 16 px badges. */
-const EVENT_H = 22;
+/** The events lane: room for 20 px badges. */
+const EVENT_H = 26;
 /** Events closer than this (px) share one badge, with a count. */
-const EVENT_GROUP_PX = 18;
+const EVENT_GROUP_PX = 22;
 /** Most serious first: a group's badge shows the most serious of its events. */
 const EVENT_ORDER = ['brownout', 'error', 'disconnect', 'warning', 'alert', 'overrun', 'reboot', 'vision'];
 const AXIS_H = 16;
@@ -695,19 +695,18 @@ function groupEvents(logs: LogEntry[], t0: number, t1: number, xOf: (t: number) 
   return out;
 }
 
-/** An event's badge: a rounded square in its tone (red, amber) with the icon in ink that reads on it; quiet kinds are outlined. */
+/** An event's badge: a rounded square in the kind's own color with the icon in ink that reads on it. */
 function drawEventBadge(ctx: CanvasRenderingContext2D, kind: string, x: number, cy: number, size: number, pal: ReturnType<typeof T>): void {
   const g = EVENT_GLYPHS[kind] ?? EVENT_GLYPHS.alert;
-  const loud = g.tone !== 'muted';
-  const fill = loud ? toneColor(g.tone) : pal.bg3;
+  const fill = eventColor(kind);
   ctx.beginPath();
-  ctx.roundRect(x - size / 2, cy - size / 2, size, size, 4);
+  ctx.roundRect(x - size / 2, cy - size / 2, size, size, 5);
   ctx.fillStyle = fill;
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = loud ? pal.bg : withAlpha(pal.fg2, 0.6);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = pal.bg;
   ctx.stroke();
-  drawIcon(ctx, g.icon, x, cy, size - 4, loud ? inkOn(fill, 0.9) : pal.fg);
+  drawIcon(ctx, g.icon, x, cy, size - 5, inkOn(fill, 0.92), 2);
 }
 
 /** What the events badge under the pointer holds: each event's time, kind and text, in a box beside it. */
@@ -774,7 +773,7 @@ function drawEventReadout(
       x += logW;
     }
     const g = EVENT_GLYPHS[l.i.e.kind] ?? EVENT_GLYPHS.alert;
-    drawIcon(ctx, g.icon, x + 6, cy, 12, toneColor(g.tone));
+    drawIcon(ctx, g.icon, x + 6, cy, 13, eventColor(l.i.e.kind), 1.8);
     x += 16;
     ctx.font = '10px ui-monospace, monospace';
     ctx.fillStyle = pal.fg2;
@@ -789,6 +788,14 @@ function drawEventReadout(
     ctx.fillText(`${more} more`, left + 8 + logW + 16 + timeW + 8, top + 4 + lines.length * LINE + LINE / 2);
   }
   ctx.restore();
+}
+
+/** Text whose capital letters are centered on y (textBaseline 'middle' centers the font's box, which sits the letters a pixel high). */
+function centeredText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
+  const capH = ctx.measureText('H').actualBoundingBoxAscent;
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, x, Math.round(y + capH / 2));
+  ctx.textBaseline = 'middle';
 }
 
 function pill(
@@ -957,10 +964,12 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     ctx.fillStyle = row.log ? row.log.color : pal.fg2;
     ctx.font = `${row.log ? '600 ' : ''}10px "Inter Variable", sans-serif`;
     ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    const labelH = row.kind === 'mode' || row.kind === 'events' ? row.h : Math.min(row.h, LANE_H);
-    ctx.fillText(row.label.slice(0, 18), x0 - (row.log ? 9 : 6), row.y + labelH / 2);
-    if (row.log && row.kind === 'mode') ctx.fillRect(x0 - 5, row.y + 2, 3, labelH - 4);
+    // the name sits on the middle of its lane (all of a row's per-log lanes), centered on the letters
+    // themselves rather than the font's box, and the log's color bar spans exactly the lane's band
+    const bandTop = row.y + 1;
+    const bandBot = row.kind === 'mode' ? row.y + row.h - 2 : row.y + row.h - 1;
+    centeredText(ctx, row.label.slice(0, 18), x0 - (row.log ? 9 : 6), (bandTop + bandBot) / 2);
+    if (row.log && row.kind === 'mode') ctx.fillRect(x0 - 5, bandTop, 3, bandBot - bandTop);
     ctx.save();
     ctx.beginPath();
     ctx.rect(x0, row.y, x1 - x0, row.h);
@@ -981,7 +990,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
           const tw = ctx.measureText(text).width;
           if (b - a < tw + 10) continue;
           ctx.fillStyle = inkOn(modeSolid(m), 0.88);
-          ctx.fillText(text, a + 5, row.y + row.h / 2 + 0.5);
+          centeredText(ctx, text, a + 5, row.y + 1 + (row.h - 3) / 2);
         }
         if (l.manualOffset !== 0) {
           ctx.fillStyle = pal.fg;
@@ -993,28 +1002,28 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
       }
       case 'events': {
         eventGroups = groupEvents(logs, t0, t1, xOf);
-        const cy = row.y + row.h / 2 - 1;
+        const cy = row.y + 12;
         for (const g of eventGroups) {
           const top = g.items[0];
-          drawEventBadge(ctx, top.e.kind, g.x, cy, 16, pal);
+          drawEventBadge(ctx, top.e.kind, g.x, cy, 20, pal);
           if (g.items.length > 1) {
             const n = String(g.items.length);
-            ctx.font = '600 9px "Inter Variable", sans-serif';
-            const w = Math.max(11, ctx.measureText(n).width + 5);
-            ctx.fillStyle = pal.fg;
+            ctx.font = '700 9px "Inter Variable", sans-serif';
+            const w = Math.max(12, ctx.measureText(n).width + 6);
+            ctx.fillStyle = pal.strong;
             ctx.beginPath();
-            ctx.roundRect(g.x + 4, row.y, w, 10, 5);
+            ctx.roundRect(g.x + 5, row.y, w, 11, 5.5);
             ctx.fill();
             ctx.fillStyle = pal.bg;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(n, g.x + 4 + w / 2, row.y + 5.5);
+            ctx.fillText(n, g.x + 5 + w / 2, row.y + 6);
           }
           // which logs: a short bar of each log's color under the badge
           const ls = [...new Set(g.items.map((x) => x.log))];
           ls.forEach((l, li) => {
             ctx.fillStyle = l.color;
-            ctx.fillRect(g.x - 6 + (li * 12) / ls.length, row.y + row.h - 3, 12 / ls.length, 2);
+            ctx.fillRect(g.x - 8 + (li * 16) / ls.length, row.y + row.h - 3, 16 / ls.length, 2);
           });
         }
         eventsRowY = row.y;

@@ -170,6 +170,32 @@ export function modeFill(mode: string): string {
   return withAlpha(modeSolid(mode), mode === 'estop' ? p.modeAlpha * 2.2 : mode === 'disabled' ? p.modeAlpha * 0.7 : p.modeAlpha);
 }
 
+/**
+ * Each kind of event has a color of its own, so a glance at the timeline tells a brownout from an
+ * error, a warning, an alert, a loop overrun or a lost connection. Red stays the brownout's.
+ */
+export function eventColor(kind: string): string {
+  const d = T().dark;
+  switch (kind) {
+    case 'brownout':
+      return d ? '#ef4c4c' : '#c62828';
+    case 'error':
+      return d ? '#ff8a3d' : '#cf5300';
+    case 'warning':
+      return d ? '#f2c94c' : '#a87900';
+    case 'alert':
+      return d ? '#f06cae' : '#c2185b';
+    case 'overrun':
+      return d ? '#3ec7b0' : '#00806e';
+    case 'disconnect':
+      return d ? '#a78bfa' : '#6d3fd0';
+    case 'vision':
+      return d ? '#5fa8ff' : '#1b62c4';
+    default:
+      return T().fg2;
+  }
+}
+
 /** The printed colors of an Xbox pad's face letters (A green, B red, X blue, Y yellow), so the drawing looks like the pad. */
 export function xboxLetterColor(letter: string): string {
   const d = T().dark;

@@ -2194,7 +2194,7 @@ async function main() {
     'the unsynced panel has no video controls of its own: frame steps live in the sync view',
     (await page.locator('.video-panel [data-testid=video-scrub], .video-panel [data-testid=video-play]').count()) === 0 &&
       (await page.locator('.video-panel .toolbar [title*="one frame"]').count()) === 0 &&
-      (await page.locator('[data-testid=video-unsynced]').count()) === 1,
+      (await page.locator('[data-testid=video-sync]:not(.active)').innerText()).trim() === 'Sync',
   );
   // one click on Sync opens the sync view (no menu); pair auto start with video 0:02
   await page.locator('[data-testid=video-sync]').click();
@@ -2207,11 +2207,17 @@ async function main() {
   await page.waitForTimeout(300);
   await page.locator('[data-testid=video-sync-pair]').click();
   await page.locator('[data-testid=video-sync-apply]').click();
-  await page.waitForSelector('[data-testid=video-synced]');
+  await page.waitForSelector('[data-testid=video-sync].active');
   check(
     'the synced panel shows Synced lit, and still no frame buttons',
     (await page.locator('[data-testid=video-sync].active').innerText()).trim() === 'Synced' &&
       (await page.locator('.video-panel .toolbar [title*="one frame"]').count()) === 0,
+  );
+  check(
+    'the sync details are in the Synced button’s hover, not in a line under the video',
+    ((await page.locator('[data-testid=video-sync]').getAttribute('title')) ?? '').includes('video 0:00 is') &&
+      !(await page.locator('.video-panel .video-bar').innerText()).includes('Synced'),
+    (await page.locator('[data-testid=video-sync]').getAttribute('title')) ?? '',
   );
   {
     // the panel's picture zooms around the pointer, drags, and double-click fits
@@ -2347,7 +2353,6 @@ async function main() {
     check(
       'Remove sync in the sync view forgets the sync and keeps the video',
       (await state<number | null>(page, `s.videoStore.get().byLog[s.sessionStore.get().logs[0].fileName].logMinusVideo`)) === null &&
-        (await page.locator('[data-testid=video-unsynced]').count()) === 1 &&
         (await page.locator('[data-testid=video-sync]:not(.active)').innerText()).trim() === 'Sync',
     );
     await page.locator('[data-testid=video-sync]').click();
@@ -2359,7 +2364,7 @@ async function main() {
     await page.waitForTimeout(300);
     await page.locator('[data-testid=video-sync-pair]').click();
     await page.locator('[data-testid=video-sync-apply]').click();
-    await page.waitForSelector('[data-testid=video-synced]');
+    await page.waitForSelector('[data-testid=video-sync].active');
   }
 
   console.log('Video offering');
@@ -2592,7 +2597,7 @@ async function main() {
     )
     .then(() => true)
     .catch(() => false);
-  check('a log’s video and its sync are remembered', restoredVideo && (await page.locator('[data-testid=video-synced]').count()) === 1);
+  check('a log’s video and its sync are remembered', restoredVideo && (await page.locator('[data-testid=video-sync].active').count()) === 1);
   check(
     'the demo robot comes with parts, one linked to the turret angle',
     (await state<number>(page, `s.profileStore.get().profiles.find(p => p.name === 'Demo robot').layers.filter(l => l.link).length`)) === 1,

@@ -23,7 +23,7 @@ import { gotoTime } from '../state/time';
 import { StandalonePanel } from './Grid';
 import { Icon } from './Icon';
 import { EVENT_GLYPHS } from '../lib/colors';
-import { toneColor } from '../lib/theme';
+import { toneColor, eventColor } from '../lib/theme';
 import { batteryGraph } from '../lib/presets';
 import { matchClock } from '@core/report';
 import type { PointEvent } from '@core/analyzers/events';
@@ -92,7 +92,7 @@ function Moments({ log }: { log: LogEntry }) {
           return (
             <button key={i} className="vr-item" onClick={() => gotoTime(e.t + log.offset)} title="Go to this moment" data-testid="video-review-item">
               <Icon name={g.icon} size={13} className="vr-icon" />
-              <span className="mono vr-when" style={{ color: toneColor(g.tone) }}>
+              <span className="mono vr-when" style={{ color: eventColor(e.kind) }}>
                 {matchClock(log.robotState, e.t)}
               </span>
               <span className="vr-text">{e.text}</span>
