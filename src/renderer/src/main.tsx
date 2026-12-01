@@ -14,6 +14,7 @@ import { uiStore } from './state/ui';
 import { profileStore } from './state/profiles';
 import { videoStore } from './state/videos';
 import { seekStats, chaseSeek } from './lib/videoSeek';
+import { powerGraphStore } from './panels/PowerGraph';
 
 // Handle for the UI test script and for poking at state from DevTools.
 (window as unknown as { __brownout: unknown }).__brownout = {
@@ -32,6 +33,8 @@ import { seekStats, chaseSeek } from './lib/videoSeek';
   /** Video seeks asked for and actually issued (lib/videoSeek.ts). */
   seekStats,
   chaseSeek,
+  /** Which subsystem the Power graph splits into its motors. */
+  powerGraphStore,
 };
 
 createRoot(document.getElementById('root')!).render(

@@ -52,6 +52,8 @@ export function Help() {
     ['Panel strip: click +N more', "Open the panel's options view: the panel large on the left, every field and option on the right (Esc closes it)"],
     ['Power: double-click a motor', 'Name it ("Front left drive" instead of "Channel 3"); saved in the robot profile'],
     ['Power: click a subsystem', 'Fold or unfold its motors'],
+    ['Power graph: click a band or its name', 'Split that subsystem into its motors; click again to join them'],
+    ['Power graph: hover', 'Every band’s current and the battery voltage at that moment'],
     ['Graph: drop a field on its left or right half', 'Add it on that axis'],
     ['Field list: point at a field / a panel tab', 'Lights the panels showing it / the fields that panel shows'],
     ['In panels: click a section’s header', 'Minimize it (remembered); click again to bring it back'],

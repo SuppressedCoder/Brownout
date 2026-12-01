@@ -1117,10 +1117,19 @@ async function main() {
     !(await page.locator('.grid-wrap').isVisible()) && !(await page.locator('[data-testid=add-panel]').isVisible()),
   );
   check(
-    '...and a battery graph sits above the report',
-    (await page.locator('[data-view-panel="view:battery"] canvas').count()) === 1 &&
-      (await state<number>(page, `s.panelStore.get().panels['view:battery'].series.length`)) > 0,
+    '...and above the report, current stacked by subsystem: with none set up, motors grouped by folder, and the battery voltage',
+    (await page.locator('[data-testid=power-graph] canvas').count()) === 1 &&
+      (await page.locator('[data-testid=power-graph-legend]').innerText()).includes('Grouped by folder'),
+    await page.locator('[data-testid=power-graph-legend]').innerText(),
   );
+  {
+    const legend = await page.locator('[data-testid=power-graph-legend]').innerText();
+    check(
+      '...its names are the folders, plus Not assigned and the battery',
+      ['Elevator', 'Intake', 'Shooter', 'Not assigned', 'Battery voltage'].every((n) => legend.includes(n)),
+      legend,
+    );
+  }
   check('with no subsystems it explains what to do', (await page.locator('[data-testid=subsystems-empty]').count()) === 1);
   await page.locator('[data-testid=subsystems-empty] .btn').click();
   await page.waitForSelector('[data-testid=subsystem-editor]');
@@ -1223,7 +1232,18 @@ async function main() {
     'current per subsystem becomes graphable fields',
     (await state<number>(page, `s.sessionStore.get().logs[0].fields.filter(f => f.key.startsWith('/Brownout/Subsystems/')).length`)) === 5,
   );
-  check('the stacked chart is drawn', (await page.locator('[data-testid=subsystem-chart] canvas').count()) === 1);
+  check('the stacked graph now uses the subsystems', !(await page.locator('[data-testid=power-graph-legend]').innerText()).includes('Grouped by folder'));
+  await page.locator('[data-testid=power-graph-chip]', { hasText: 'Drive' }).click();
+  await page.waitForTimeout(300);
+  check(
+    'clicking a subsystem splits its band into its motors, and again joins them',
+    (await state<string | null>(page, 's.powerGraphStore.get().split')) === 'drive' &&
+      (await page.locator('[data-testid=power-graph-chip].on').innerText()).includes('Drive'),
+    String(await state<string | null>(page, 's.powerGraphStore.get().split')),
+  );
+  await page.locator('[data-testid=power-graph-chip]', { hasText: 'Drive' }).click();
+  await page.waitForTimeout(200);
+  check('...and joins them again', (await page.locator('[data-testid=power-graph-chip].on').count()) === 0);
   check('no emoji in the power report', (await pictographs(page)) === '', await pictographs(page));
   await page.screenshot({ path: resolve(outDir, 'ui-power.png') });
   await page.evaluate(`window.__brownout.timeStore.set({ selection: [0, 15] })`);

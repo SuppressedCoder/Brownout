@@ -14,9 +14,11 @@
  * saved into layouts or presets. The timeline stays below every view.
  */
 import { useEffect } from 'react';
+import { PowerGraph, canStackPower } from '../panels/PowerGraph';
 import { sessionStore, type LogEntry } from '../state/session';
 import { panelStore, ensurePanel, updatePanel, VIEW_PANEL_PREFIX, type VideoSettings, type FieldSettings, type GraphSettings } from '../state/panels';
 import { useStore } from '../state/store';
+import { profileStore } from '../state/profiles';
 import { gotoTime } from '../state/time';
 import { StandalonePanel } from './Grid';
 import { Icon } from './Icon';
@@ -108,6 +110,10 @@ function Moments({ log }: { log: LogEntry }) {
 
 export function PowerView() {
   const primary = useStore(sessionStore, (s) => s.logs[0]);
+  const logs = useStore(sessionStore, (s) => s.logs);
+  useStore(profileStore, (s) => s.profiles);
+  // current stacked by subsystem when the logs have motor currents; else the battery and current graph
+  const stacked = canStackPower(logs.filter((l) => l.visible));
   const ready = useStore(panelStore, (s) => !!s.panels[BATTERY] && !!s.panels[POWER]);
   const empty = useStore(panelStore, (s) => ((s.panels[BATTERY] as GraphSettings | undefined)?.series.length ?? 0) === 0);
   useEffect(() => {
@@ -127,9 +133,7 @@ export function PowerView() {
   if (!ready) return null;
   return (
     <div className="app-view power-view" data-testid="power-view">
-      <div className="pv-graph">
-        <StandalonePanel id={BATTERY} />
-      </div>
+      <div className="pv-graph">{stacked ? <PowerGraph /> : <StandalonePanel id={BATTERY} />}</div>
       <div className="pv-report">
         <StandalonePanel id={POWER} />
       </div>

@@ -384,6 +384,81 @@ code {
 .power-view .standalone-panel {
   flex: 1;
 }
+/* the Power view's graph (panels/PowerGraph.tsx): current stacked by subsystem */
+.power-graph {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.power-graph .canvas-host {
+  flex: 1;
+  min-height: 0;
+}
+.pg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 8px 2px;
+  font-size: 12px;
+}
+.pg-title {
+  font-weight: 600;
+  color: var(--strong);
+  margin-right: 6px;
+}
+.pg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.pg-chip:hover:not(:disabled):not(.static) {
+  background: var(--hover-bg);
+}
+.pg-chip:disabled,
+.pg-chip.static {
+  cursor: default;
+  border-color: transparent;
+}
+.pg-chip.on {
+  background: var(--lit);
+  border-color: var(--lit);
+  color: var(--on-lit);
+}
+.pg-chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.pg-chip i.pg-line {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px solid var(--fg);
+}
+.pg-n {
+  color: var(--fg2);
+  font-size: 11px;
+}
+.pg-chip.on .pg-n {
+  color: inherit;
+}
+.pg-guess {
+  color: var(--fg2);
+  margin-left: auto;
+}
 /* Robot setup (components/RobotSetup.tsx): the field to drop on, the profile in tabs beside it */
 .robot-setup {
   flex-direction: row;
