@@ -25,9 +25,10 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 1. Open the match's log. Press **P**, or click **Power** in the header.
 2. **The graph across the top** is battery voltage (left axis) and total current (right axis), with a dashed line at the brownout threshold. Where the voltage dives under it, the robot browned out. If the log has no voltage, the graph shows motor currents instead and says what is missing.
 3. **The report below it** has, from top to bottom:
-   - **the totals:** lowest voltage (click to go there), peak current, energy used, time enabled;
-   - **one card per brownout:** when it happened, how low the voltage went, and **what was drawing current at the dip and over the half second before it**. This needs power subsystems (step 4);
-   - **power by subsystem:** how much of the energy each mechanism used, its average and peak current (click the peak to go there), and a **stacked current chart** that follows the timeline;
+   - **the summary, one line per log:** energy used (with the average current), peak current and lowest voltage (click either to go there), brownouts, battery resistance;
+   - **where the energy went:** each subsystem, and under it **each of its motors** (every PDH/PDP channel and every current field assigned to it), with its energy, a bar for its share of everything the robot used, its average current while enabled and its peak (click the peak to go there). With several logs, each gets its own columns. Click a subsystem to fold its motors; a subsystem with one motor names it on its line. **Double-click a motor to name it** ("Front left drive" instead of "Channel 3"); the name is saved in the robot profile and used in the brownout cards too. "Not assigned" is the measured total minus every motor listed;
+   - **current by subsystem over time:** a stacked chart that follows the timeline;
+   - **one card per brownout:** when it happened, how low the voltage went, **the motors drawing the most at the dip**, and what each subsystem drew at the dip and over the half second before it. This needs power subsystems (step 4);
    - **the deepest voltage dips** and who was drawing at each;
    - **battery health:** the battery's internal resistance and a rating.
 4. **Tell Brownout which motors make which mechanism** (once per robot; it is saved in the robot profile):
@@ -381,7 +382,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **PDH channel currents**, to tell mechanisms apart: AdvantageKit `PowerDistribution/ChannelCurrent`; otherwise log `PowerDistribution.getAllCurrents()` as a `double[]`;
   - **or motor currents:** each motor's supply current as a number, best in a folder per mechanism (`Subsystems/Elevator/SupplyCurrentAmps`), so **Suggest** groups them;
   - **the brownout flag**, for exact brownouts: AdvantageKit `SystemStats/BrownedOut`; otherwise log `RobotController.isBrownedOut()`.
-- **Use:** see section 2.1. **Subsystems** opens the subsystem editor; **Follow selection** limits the numbers to the Shift-selected time; **Brownout at** sets the threshold (6.75 V for a roboRIO 2 by default); the battery label starts a battery's history, and entries can be removed from it.
+- **Use:** see section 2.1. Energy per subsystem and per motor; double-click a motor to name it. **Subsystems** opens the subsystem editor; **Follow selection** limits the numbers to the Shift-selected time; **Brownout at** sets the threshold (6.75 V for a roboRIO 2 by default); the battery label starts a battery's history, and entries can be removed from it.
 
 ### Path analysis
 
@@ -546,7 +547,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 - **power subsystems** (subsystem editor):
   - **Suggest** groups motor currents by folder (`Subsystems/Elevator/...` becomes Elevator), preferring supply over stator current;
   - assign PDH or PDP channels (each shows its peak current) or logged current fields (chips with + Field; a field moves from another subsystem);
-  - "Unassigned" is the total minus everything assigned;
+  - "Not assigned" is the total minus everything assigned; a channel named in the Power view shows its name on its chip;
   - fields that look like stator current get a warning;
 - **cameras** (camera editor): a name plus any of three field boxes (estimate, tag IDs, tag positions) and where it is mounted. "Copy the cameras found" turns the detected ones into an editable list;
 - **robot appearance** (robot editor, also from the field's Display options):

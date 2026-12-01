@@ -2439,6 +2439,160 @@ input[type='range'] {
 .power-body .hint {
   padding-left: 0;
 }
+/* Power: one line of numbers per log at the top */
+.power-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 4px;
+}
+.ps-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.ps-log {
+  flex: 0 0 84px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ps-tile {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 10px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+}
+.ps-tile.link-tile {
+  cursor: pointer;
+}
+.ps-tile.link-tile:hover {
+  border-color: var(--fg2);
+}
+.ps-k {
+  color: var(--fg2);
+  font-size: 11.5px;
+}
+.ps-v {
+  display: inline;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-v.bad {
+  color: var(--err-text);
+}
+.ps-n {
+  display: inline;
+  margin-left: 8px;
+  color: var(--fg2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* Power: where the energy went, by subsystem and motor (panels/PowerMotors.tsx) */
+.power-motors td,
+.power-motors th {
+  font-variant-numeric: tabular-nums;
+}
+.power-motors .pm-logs th {
+  background: none;
+  color: var(--fg);
+  border-bottom: none;
+  padding-top: 6px;
+}
+.power-motors .pm-logs th .log-mark {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.power-motors th:first-child,
+.power-motors td:first-child {
+  width: 1%;
+  min-width: 220px;
+}
+.power-motors .pm-num-cell {
+  text-align: right;
+  width: 1%;
+}
+.pm-energy-head {
+  min-width: 200px;
+}
+.pm-energy {
+  display: grid;
+  grid-template-columns: 62px 40px minmax(60px, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+.pm-num {
+  text-align: right;
+}
+.pm-pct {
+  text-align: right;
+  color: var(--fg2);
+}
+.pm-bar {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.pm-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.pm-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pm-chev-space {
+  width: 10px;
+  flex: none;
+}
+.pm-sub td {
+  background: var(--bg2);
+  font-weight: 600;
+  color: var(--strong);
+}
+.pm-sub .pm-pct,
+.pm-sub .pm-num-cell {
+  font-weight: 500;
+}
+.pm-sub.foldable {
+  cursor: pointer;
+}
+.pm-count {
+  color: var(--fg2);
+  font-weight: 400;
+  font-size: 11.5px;
+}
+.pm-motor td {
+  color: var(--fg);
+}
+.pm-motor td:first-child .pm-name {
+  padding-left: 34px;
+  color: var(--fg);
+}
+.pm-empty {
+  color: var(--fg2);
+}
+.pm-motor-name {
+  cursor: text;
+}
+.pm-rename {
+  width: 180px;
+  height: 22px;
+  font-weight: 400;
+}
 .callout {
   border: 1px solid var(--line);
   background: var(--bg2);

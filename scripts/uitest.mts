@@ -1152,7 +1152,7 @@ async function main() {
   await page.waitForTimeout(500);
   const rep = await state<
     {
-      stats: { name: string; share: number; energyWh: number; peakCurrent: number }[];
+      stats: { name: string; share: number; energyWh: number; peakCurrent: number; motors?: { energyWh: number }[] }[];
       unassigned: { share: number } | null;
       brownouts: { atDip: { id: string; amps: number }[] }[];
     }[]
@@ -1164,7 +1164,35 @@ async function main() {
     rep[0].stats.every((x) => x.energyWh > 0 && x.peakCurrent > 0),
     JSON.stringify(rep[0].stats.map((x) => [x.name, x.energyWh.toFixed(2)])),
   );
-  check('the table lists each subsystem and the unassigned rest', (await page.locator('[data-testid=subsystem-table] tbody tr').count()) === 5);
+  check('the table lists each subsystem and the unassigned rest', (await page.locator('[data-testid=subsystem-table] tbody tr.pm-sub').count()) === 5);
+  check(
+    'each subsystem with several motors lists them, one line per channel or field',
+    (await page.locator('[data-testid=subsystem-table] tr[data-subsystem=Drive] ~ tr.pm-motor').count()) >= 8 &&
+      (await page.locator('[data-testid=subsystem-table] tr.pm-motor[data-motor="ch:0"]').count()) === 1,
+  );
+  check(
+    'a motor has its own energy, average and peak',
+    rep[0].stats.find((x) => x.name === 'Drive')!.motors!.length === 8 &&
+      Math.abs(
+        rep[0].stats.find((x) => x.name === 'Drive')!.motors!.reduce((a, m) => a + m.energyWh, 0) - rep[0].stats.find((x) => x.name === 'Drive')!.energyWh,
+      ) < 1e-6,
+  );
+  check(
+    'the summary leads with energy, peak, lowest voltage, brownouts and battery',
+    /Energy used[\s\S]*Peak current[\s\S]*Lowest voltage[\s\S]*Brownouts[\s\S]*Battery resistance/.test(
+      await page.locator('[data-testid=power-summary]').innerText(),
+    ),
+  );
+  // name a motor: double-click it, type, Enter; it is saved in the robot profile
+  await page.locator('[data-testid=subsystem-table] tr.pm-motor[data-motor="ch:0"] [data-testid=motor-name]').first().dblclick();
+  await page.locator('[data-testid=motor-rename]').fill('Front left drive');
+  await page.locator('[data-testid=motor-rename]').press('Enter');
+  await page.waitForTimeout(300);
+  check(
+    'double-clicking a motor names it, in the robot profile',
+    (await state<Record<string, string>>(page, 's.profileStore.get().profiles[0].motorNames'))['ch:0'] === 'Front left drive' &&
+      (await page.locator('[data-testid=subsystem-table] tr.pm-motor[data-motor="ch:0"]').first().innerText()).includes('Front left drive'),
+  );
   const browned = rep.findIndex((r) => r.brownouts.length > 0);
   const elevatorId = (await state<{ id: string; name: string }[]>(page, 's.profileStore.get().profiles[0].subsystems')).find((x) => x.name === 'Elevator')!.id;
   check(
@@ -1180,6 +1208,16 @@ async function main() {
       .first()
       .innerText()
       .catch(() => 'no card'),
+  );
+  check(
+    '...and names the motors that were drawing',
+    (
+      (await page
+        .locator('[data-testid=brownout-motors]')
+        .first()
+        .innerText()
+        .catch(() => '')) as string
+    ).includes('Elevator'),
   );
   check(
     'current per subsystem becomes graphable fields',

@@ -50,6 +50,8 @@ export function Help() {
     ['Field box: click and type', 'Tab finishes the name; arrows and Enter pick from the list of fields that fit'],
     ['Panel strip: drop a field on a chip / its edge / + Field', 'Swap that field (it keeps its line and axis) / add it beside / add it at the end'],
     ['Panel strip: click +N more', "Open the panel's options view: the panel large on the left, every field and option on the right (Esc closes it)"],
+    ['Power: double-click a motor', 'Name it ("Front left drive" instead of "Channel 3"); saved in the robot profile'],
+    ['Power: click a subsystem', 'Fold or unfold its motors'],
     ['Graph: drop a field on its left or right half', 'Add it on that axis'],
     ['Field list: point at a field / a panel tab', 'Lights the panels showing it / the fields that panel shows'],
     ['In panels: click a section’s header', 'Minimize it (remembered); click again to bring it back'],
