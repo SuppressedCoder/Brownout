@@ -10,7 +10,7 @@
   --accent: #d5dbe3;
   --accent-soft: rgba(213, 219, 227, 0.2);
   --on-accent: #15171c;
-  /* a lit (switched-on) control; the accent in dark themes, a softer grey in the light one */
+  /* a lit (switched-on) control: the accent */
   --lit: #d5dbe3;
   --on-lit: #15171c;
   --active-bg: #3a404b;
@@ -1963,15 +1963,6 @@ input[type='range'] {
 }
 .theme-dark .theme-swatch i:nth-child(3) {
   background: #d5dbe3;
-}
-.theme-light .theme-swatch i:nth-child(1) {
-  background: #ffffff;
-}
-.theme-light .theme-swatch i:nth-child(2) {
-  background: #e4e8ee;
-}
-.theme-light .theme-swatch i:nth-child(3) {
-  background: #2b3440;
 }
 .theme-contrast .theme-swatch i:nth-child(1) {
   background: #000000;

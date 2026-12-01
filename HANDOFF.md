@@ -276,7 +276,7 @@ New decisions go in the decisions log at the top of `docs/frc-logging-landscape-
 | PathPlanner paths, swerve | demo logs, CURIE Q89 | |
 | Video | a generated 20 s H.264 clip, on Linux and Windows 11 (UI test, including the sync view); seek chasing measured on a generated 1080p clip with a keyframe every 10 s | real match footage, long files, phone formats (HEVC), macOS |
 | Match report | one demo log and CURIE Q89, rendered and looked at; one page each | a log with many brownouts or long error text |
-| Colors and log names (2026-11-30, "color means data") | demo logs in dark theme, UI test screenshots | the light and high-contrast themes on a real screen; colorblind check of the new log hues; a real-log session with more than four logs |
+| Colors and log names (2026-11-30, "color means data") | demo logs in dark theme, UI test screenshots | the high-contrast theme on a real screen; colorblind check of the new log hues; a real-log session with more than four logs |
 | Performance | `bench`: demo logs about 1 to 1.7 s per 100 MB; CURIE Q89 (71.5 MB) indexed in 0.23 s and opened in the app in about 1 s | a slow laptop; several large logs at once |
 | Platforms | Linux under xvfb; the UI test and unit tests also pass on Windows 11 in a dev checkout (2026-11-17, see section 2 for the two environment fixes) | the installed app on Windows; macOS in any form |
 | Installers | built by the release workflow on GitHub for Windows (installer + portable), macOS (Apple silicon + Intel, DMG and zip) and Linux (AppImage + .deb), all unsigned; published as the v0.5.1 pre-release; one download link checked; the packaged Linux app was launched and opened the demo logs | no installer has been installed or run on Windows or macOS |

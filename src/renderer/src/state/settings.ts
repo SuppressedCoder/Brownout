@@ -5,7 +5,8 @@
  */
 import { createStore } from './store';
 
-export type ThemeId = 'dark' | 'light' | 'contrast';
+/** Brownout is dark only: dark, or high contrast (also dark). A light theme existed until 2026-12-01. */
+export type ThemeId = 'dark' | 'contrast';
 
 export interface ModeColors {
   disabled: string;
@@ -87,6 +88,8 @@ function load(): Settings {
           : DEFAULT_LOG_COLORS,
       modeColors: loadModes(p.modeColors),
       keybinds: p.keybinds ?? {},
+      // the light theme is gone: anyone who had it gets dark
+      theme: p.theme === 'contrast' ? 'contrast' : 'dark',
     };
   } catch {
     return DEFAULT_SETTINGS;

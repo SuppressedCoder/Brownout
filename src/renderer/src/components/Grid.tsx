@@ -11,7 +11,7 @@ import {
   type IDockviewPanelHeaderProps,
   type IWatermarkPanelProps,
 } from 'dockview-react';
-import { themeDark, themeLight, type DockviewApi, type SerializedDockview, type AddPanelOptions } from 'dockview';
+import { themeDark, type DockviewApi, type SerializedDockview, type AddPanelOptions } from 'dockview';
 import {
   panelStore,
   isViewPanel,
@@ -48,7 +48,6 @@ import { gridStore, linkStore, pointAtPanel, shownKeys, type GridArea } from '..
 import { runAction } from '../lib/actions';
 import { sessionStore } from '../state/session';
 import { useStore } from '../state/store';
-import { settingsStore } from '../state/settings';
 import { createStore } from '../state/store';
 
 export interface SavedLayout {
@@ -172,11 +171,7 @@ function PanelTab(props: IDockviewPanelHeaderProps) {
       data-testid="panel-tab"
       data-n={n || undefined}
     >
-      {n > 0 && (
-        <span className="pn">
-          {n}
-        </span>
-      )}
+      {n > 0 && <span className="pn">{n}</span>}
       <DockviewDefaultTab {...props} />
     </div>
   );
@@ -346,7 +341,6 @@ function Watermark(_props: IWatermarkPanelProps) {
 }
 
 export function Grid() {
-  const theme = useStore(settingsStore, (s) => s.theme);
   const onReady = useCallback((e: DockviewReadyEvent) => {
     api = e.api;
     e.api.onDidRemovePanel((p) => removePanelSettings(p.id));
@@ -373,13 +367,7 @@ export function Grid() {
   }, []);
   return (
     <div className="grid-host" onDoubleClick={onDoubleClick}>
-      <DockviewReact
-        components={components}
-        defaultTabComponent={PanelTab}
-        watermarkComponent={Watermark}
-        onReady={onReady}
-        theme={theme === 'light' ? themeLight : themeDark}
-      />
+      <DockviewReact components={components} defaultTabComponent={PanelTab} watermarkComponent={Watermark} onReady={onReady} theme={themeDark} />
     </div>
   );
 }

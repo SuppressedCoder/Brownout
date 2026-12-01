@@ -409,7 +409,7 @@ A preset asks for roles such as "battery voltage" or "robot pose". Brownout reso
   - Loop period: 20 ms.
   - All editable.
 - **Timeline track sets:** bundled with workspace presets.
-- **Themes:** dark and light, with colorblind-safe palettes.
+- **Themes:** dark and high contrast, with colorblind-safe palettes. There is no light theme (removed 2026-12-01); a saved light setting loads as dark.
 
 ---
 

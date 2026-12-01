@@ -2445,10 +2445,18 @@ async function main() {
   check('no emoji in settings', (await pictographs(page)) === '', await pictographs(page));
   await page.screenshot({ path: resolve(outDir, 'ui-settings-general.png') });
   await page.locator('.settings-tab', { hasText: 'Appearance' }).click();
-  await page.locator('.theme-card', { hasText: 'Light' }).click();
-  await page.waitForTimeout(300);
-  check('light theme applies', (await page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`)) === '#ffffff');
-  await page.screenshot({ path: resolve(outDir, 'ui-settings-appearance.png') });
+  {
+    const bg = () => page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`);
+    const cards = await page.locator('.theme-card').allInnerTexts();
+    check('the themes are Dark and High contrast only (no light theme)', cards.length === 2 && !cards.some((c) => /light/i.test(c)), cards.join(' | '));
+    await page.locator('.theme-card', { hasText: 'High contrast' }).click();
+    await page.waitForTimeout(300);
+    check('high-contrast theme applies', (await bg()) === '#000000', String(await bg()));
+    await page.screenshot({ path: resolve(outDir, 'ui-settings-appearance.png') });
+    await page.locator('.theme-card', { hasText: 'Dark' }).click();
+    await page.waitForTimeout(300);
+    check('dark theme applies again', (await bg()) === '#15171c', String(await bg()));
+  }
   await page.locator('.settings-tab', { hasText: 'Keybinds' }).click();
   await page.locator('.keycap[data-action=play]').click();
   await page.keyboard.press('p');
@@ -2469,15 +2477,6 @@ async function main() {
   await page.keyboard.press('Escape');
   check('Esc closes settings', (await page.locator('.modal.settings').count()) === 0);
   await page.waitForTimeout(200);
-  await page.screenshot({ path: resolve(outDir, 'ui-light.png') });
-  {
-    // a lit button in the light theme is a soft grey with dark text, not a near-black slab; sliders are not system blue
-    const lit = (await page.evaluate(
-      `(() => { const b = document.querySelector('.tool-btn.active'); if (!b) return null; const s = getComputedStyle(b); return [s.backgroundColor, getComputedStyle(document.documentElement).accentColor || getComputedStyle(document.body).accentColor]; })()`,
-    )) as [string, string] | null;
-    const rgb = (lit?.[0].match(/\d+/g) ?? []).map(Number);
-    check('light theme: a lit button is a soft grey fill', rgb.length >= 3 && rgb[0] > 150 && rgb[1] > 150 && rgb[2] > 150, String(lit?.[0]));
-  }
   await page.keyboard.press('p');
   check('the rebound key works', await state<boolean>(page, 's.timeStore.get().playing'));
   await page.keyboard.press('Space');

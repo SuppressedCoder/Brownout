@@ -591,7 +591,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - reopen the last session;
   - the **videos folder**;
   - brownout threshold (6.3 V roboRIO 1, 6.75 V roboRIO 2, or higher), season field, AprilTag map (built-in welded or AndyMark, or your own JSON).
-- **Appearance:** dark, light or high-contrast theme (in every theme the interface is grey, so color means a log; a switched-on button is a light fill in the dark themes and a soft grey one in the light theme, and checkboxes and sliders are grey too); the color of each log and of each robot mode. Logs you had kept at the old default colors move to the new ones.
+- **Appearance:** dark or high-contrast theme (Brownout has no light theme; if you had it set, it opens in dark). In both the interface is grey, so color means a log; a switched-on button is a light fill, and checkboxes and sliders are grey too; the color of each log and of each robot mode. Logs you had kept at the old default colors move to the new ones.
 - **Robot:** the robot profile (section 12).
 - **Keybinds:** every shortcut can be rebound. Click a key and press the new one; a key already in use moves to the new command, and the old one is unbound. Reset one or all.
 - **Demo logs.**
