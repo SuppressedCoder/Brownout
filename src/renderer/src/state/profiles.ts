@@ -126,7 +126,7 @@ export function blankProfile(name: string): RobotProfile {
     robot: { length: 0.9, width: 0.9 },
     cameras: [],
     layers: [],
-    controllerLayout: 'xbox',
+    controllerLayout: 'auto',
   };
 }
 
@@ -230,7 +230,7 @@ export function normalizeProfile(raw: unknown): RobotProfile | null {
     },
     cameras,
     layers,
-    controllerLayout: p.controllerLayout === 'playstation' || p.controllerLayout === 'list' ? p.controllerLayout : 'xbox',
+    controllerLayout: p.controllerLayout === 'xbox' || p.controllerLayout === 'playstation' || p.controllerLayout === 'list' ? p.controllerLayout : 'auto',
   };
 }
 

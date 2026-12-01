@@ -106,7 +106,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 ### 2.8 Check the driver's inputs (the Controller panel)
 
 1. **Add panel**, Controller (or Preset, **Match Replay**, which puts it next to the video, the field and the commands).
-2. It shows the sticks, triggers, D-pad and buttons at the cursor. Pick the Driver Station **port** (the number used in the robot code) and the layout: Xbox, PlayStation, or a numbered list for flight sticks and button boards.
+2. It draws the controller as it looks, with what is pressed lit in the log's color, at the cursor. Pick the Driver Station **port** (the number used in the robot code). The drawing is picked from the controller's name (Xbox, PlayStation, or a numbered list for flight sticks and button boards); **Layout** sets it by hand.
 3. Play or scrub the timeline to watch the driver's inputs alongside what the robot did.
 
 ### 2.9 Find code problems
@@ -327,7 +327,12 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 
 - **For:** what the driver pressed and how far the sticks moved, at the cursor.
 - **Needs:** AdvantageKit records controllers by itself. With DataLogManager call `DriverStation.startDataLog(DataLogManager.getLog())`.
-- **Use:** pick the Driver Station **port** (the number in `new CommandXboxController(0)`), and the layout: Xbox, PlayStation, or a numbered list for flight sticks and button boards (saved in the robot profile). One pad per log.
+- **Use:** pick the Driver Station **port** (the number in `new CommandXboxController(0)`). One pad per log, drawn the way the real controller looks from the front:
+  - **Xbox:** left stick high and D-pad low on the left, right stick low and A, B, X, Y (in their printed colors) high on the right, View and Menu in the middle, LB / RB on the shoulders and LT / RT above them;
+  - **PlayStation:** D-pad and the symbol buttons high, both sticks low side by side, the touchpad between Create and Options, the PS button between the sticks, L1 / R1 and L2 / R2 on top;
+  - **plain list:** numbered buttons and axis bars, for flight sticks and button boards.
+  - A pressed button, bumper or D-pad direction fills with the log's color, a trigger fills from the bottom as it is pulled, and a stick's cap moves the way the stick is pushed (with a line from the center) and fills while it is clicked in.
+  - **Layout** is **From its name** by default: the name the Driver Station reports picks the drawing ("Controller (Xbox ...)" and other XInput pads draw as Xbox, "Wireless Controller" and DualSense as PlayStation, anything else as the list). Pick Xbox, PlayStation or Plain list to set it by hand; it is saved in the robot profile.
 
 ### Commands
 

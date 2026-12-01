@@ -170,6 +170,21 @@ export function modeFill(mode: string): string {
   return withAlpha(modeSolid(mode), mode === 'estop' ? p.modeAlpha * 2.2 : mode === 'disabled' ? p.modeAlpha * 0.7 : p.modeAlpha);
 }
 
+/** The printed colors of an Xbox pad's face letters (A green, B red, X blue, Y yellow), so the drawing looks like the pad. */
+export function xboxLetterColor(letter: string): string {
+  const d = T().dark;
+  switch (letter) {
+    case 'A':
+      return d ? '#6cc04a' : '#2f8a1d';
+    case 'B':
+      return d ? '#e5534b' : '#c22a22';
+    case 'X':
+      return d ? '#4f9be8' : '#1f68c0';
+    default:
+      return d ? '#f0c419' : '#a87a00';
+  }
+}
+
 export function toneColor(tone: Tone): string {
   const p = T();
   switch (tone) {

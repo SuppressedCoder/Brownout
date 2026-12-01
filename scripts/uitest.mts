@@ -1666,6 +1666,14 @@ async function main() {
     'the controller panel finds joystick 0',
     (await page.locator('.controller-panel canvas').count()) === 1 && (await page.locator('.controller-panel .panel-placeholder').count()) === 0,
   );
+  check(
+    'the controller is drawn from its name by default',
+    (
+      await page
+        .locator('.controller-panel .tool-select, .controller-panel select')
+        .evaluateAll((els) => els.map((e) => (e as unknown as { value: string }).value))
+    ).includes('auto'),
+  );
   await page.evaluate(`window.__brownout.timeStore.set({ cursor: 61.3 })`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(outDir, 'ui-controller.png') });
