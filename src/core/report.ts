@@ -80,9 +80,9 @@ function drawsText(draws: Draw[], names: Map<string, string>, top = 3): string {
   return list.map((d) => `${esc(d.id === UNASSIGNED ? 'Not assigned' : (names.get(d.id) ?? d.id))} ${d.amps.toFixed(0)} A`).join(', ');
 }
 
-// as in the app, modes are greys (auto also hatched) so that color means data, and red means a problem
-const MODE_FILL: Record<string, string> = { auto: 'url(#auto)', teleop: '#eceef1', test: '#e2e5e9' };
-const AUTO_SWATCH = 'repeating-linear-gradient(135deg, #d5d9de 0 2px, #f4f5f7 2px 4px)';
+// as in the app, auto is orange (and striped) and teleop blue, as light tints so the line reads on them
+const MODE_FILL: Record<string, string> = { auto: 'url(#auto)', teleop: '#dbe6f4', test: '#e9e3f5' };
+const AUTO_SWATCH = 'repeating-linear-gradient(135deg, #f2c79f 0 2px, #fcebdc 2px 4px)';
 const INK = '#1b1f24';
 const RED = '#c0392b';
 
@@ -111,7 +111,7 @@ function voltageChart(input: ReportInput): string {
   hi = Math.ceil(Math.max(hi, 13));
   const X = (t: number) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
   const Y = (v: number) => top + (1 - (v - lo) / (hi - lo)) * (H - top - B);
-  let out = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Battery voltage over the log"><defs><pattern id="auto" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#f4f5f7"/><rect width="1.6" height="4" fill="#d5d9de"/></pattern></defs>`;
+  let out = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Battery voltage over the log"><defs><pattern id="auto" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="4" fill="#fcebdc"/><rect width="1.6" height="4" fill="#f2c79f"/></pattern></defs>`;
   for (const r of input.robotState.ranges) {
     const fill = MODE_FILL[MODE_NAMES[r.mode] ?? ''];
     if (!fill) continue;

@@ -76,7 +76,7 @@ export function drawModeBands(
     // glance; disabled stays faint, since it is the gap between them
     ctx.fillStyle = solid ? (mode === 'disabled' ? withAlpha(modeSolid('disabled'), 0.35) : modeSolid(mode)) : modeFill(mode);
     ctx.fillRect(xa, y0, xb - xa, y1 - y0);
-    // auto and teleop are both grey by default: auto is also hatched, so the two differ in shape, not only shade
+    // auto is also hatched, so it differs from teleop in shape as well as color (for anyone who cannot tell the hues apart)
     if (r.mode === 'auto' && !r.estop)
       hatch(ctx, xa, y0, xb - xa, y1 - y0, solid ? inkOn(modeSolid('auto'), 0.2) : withAlpha(modeSolid('auto'), Math.min(0.5, T().modeAlpha * 2)));
     if (r.estop) {

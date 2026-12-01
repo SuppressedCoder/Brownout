@@ -188,7 +188,7 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 
 **Lanes and tracks:**
 
-- **mode lanes**, one per log: auto, teleop, utility and e-stop as solid bands with their name written inside ("Auto", "Teleop") wherever the band is wide enough; disabled is the faint gap between them. Auto is light grey and striped, teleop a darker grey, so they differ in shape as well as shade; only an e-stop is red. The key at the bottom left repeats the colors, and Settings has a color for each mode;
+- **mode lanes**, one per log: auto, teleop, utility and e-stop as solid bands with their name written inside ("Auto", "Teleop") wherever the band is wide enough; disabled is the faint gap between them. Auto is orange (and striped, for anyone who cannot tell the colors apart), teleop blue, utility purple, an e-stop red. The same colors shade graphs when **Modes** is on. The key at the bottom left repeats them, and Settings has a color for each mode;
 - **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10), each a square badge: red for a brownout or an error, amber for a warning, an overrun or a lost connection, outlined grey for markers that only note a moment. Events too close together to tell apart share one badge, which shows the most serious of them and a count in its corner; a short bar under it in each log's color says which logs they came from. **Hover a badge** to list everything in it: the time, the kind and the message, one line each;
 - **battery strip:** quiet while the voltage is fine, amber below 10.5 V and stronger below 8.5 V, red below the brownout threshold;
 - **bookmarks:** **B** adds one at the cursor with an optional note ("got hit here"). Alt-click the "Bookmarks" label to remove them all;
@@ -569,7 +569,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - per camera how often it saw a tag and where it was blind;
   - position and vision findings.
 
-  It looks like the app: the same typeface (carried inside the page, which still fetches nothing), auto and teleop in greys (auto hatched), and red only for brownouts. Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
+  It looks like the app: the same typeface (carried inside the page, which still fetches nothing), auto in light orange (striped) and teleop in light blue, as in the app, and red only for brownouts. Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
 
 - **CSV** (File menu, Ctrl+E): the active panel's fields over the selection, or the visible range, one column set per log.
 - **Panel pictures:** copy (Ctrl+Shift+C) or save a PNG (Shift-click the picture button).

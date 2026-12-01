@@ -509,6 +509,8 @@ async function main() {
   await page.mouse.move(tl.x + multi.x, tl.y + 4);
   await page.waitForTimeout(150);
   check('...and the list closes when the pointer leaves the lane', (await state<EvLane>(page, 's.timelineEvents()')).readout === null);
+  const modes = await state<Record<string, string>>(page, 's.settingsStore.get().modeColors');
+  check('auto and teleop have colors of their own: orange and blue', modes.auto === '#e8893a' && modes.teleop === '#3a6fb5', JSON.stringify(modes));
 
   console.log('Timeline: scrub, snap, grips, ruler');
   const laneY = tl.y + 40;
