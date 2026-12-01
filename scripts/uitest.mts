@@ -1230,7 +1230,16 @@ async function main() {
   await page.locator('[data-testid=setup-tab-power]').click();
   check('Robot setup shows the profile’s subsystems', (await page.locator('[data-testid=robot-setup] .subsys-card').count()) === 4);
   await page.locator('[data-testid=setup-tab-logs]').click();
-  check('...and which profile each open log uses', (await page.locator('[data-testid=robot-setup] .rs-body .setting-row select').count()) >= 2);
+  check('...and which profile each open log uses', (await page.locator('[data-testid=robot-setup] .rs-body .setup-line select').count()) >= 2);
+  await page.locator('[data-testid=setup-tab-robot]').click();
+  check(
+    'Robot setup, Robot tab: one line per setting, like the Field tab',
+    (await page.locator('[data-testid=robot-section] .setup-line').count()) === 4 &&
+      ((await page
+        .locator('[data-testid=robot-section] .setup-line')
+        .first()
+        .evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 34,
+  );
   await page.locator('[data-testid=setup-tab-field]').click();
   await page.screenshot({ path: resolve(outDir, 'ui-robot-setup.png') });
   check(
@@ -2323,6 +2332,14 @@ async function main() {
   check('Esc closes settings', (await page.locator('.modal.settings').count()) === 0);
   await page.waitForTimeout(200);
   await page.screenshot({ path: resolve(outDir, 'ui-light.png') });
+  {
+    // a lit button in the light theme is a soft grey with dark text, not a near-black slab; sliders are not system blue
+    const lit = (await page.evaluate(
+      `(() => { const b = document.querySelector('.tool-btn.active'); if (!b) return null; const s = getComputedStyle(b); return [s.backgroundColor, getComputedStyle(document.documentElement).accentColor || getComputedStyle(document.body).accentColor]; })()`,
+    )) as [string, string] | null;
+    const rgb = (lit?.[0].match(/\d+/g) ?? []).map(Number);
+    check('light theme: a lit button is a soft grey fill', rgb.length >= 3 && rgb[0] > 150 && rgb[1] > 150 && rgb[2] > 150, String(lit?.[0]));
+  }
   await page.keyboard.press('p');
   check('the rebound key works', await state<boolean>(page, 's.timeStore.get().playing'));
   await page.keyboard.press('Space');

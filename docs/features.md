@@ -537,11 +537,11 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - **Turning parts:** each part's angle, and **Add a part**.
     An empty line says "Not set" in a dashed box. Drop on a line, or click it and type (see Field boxes in section 6).
 - **Profile** (top): the profile's name is the menu that picks it, next to which open logs use it; the more button makes a new one, duplicates, renames, exports (to share it; profiles are saved on this computer), imports or deletes. It warns when the profile names fields the open logs do not have.
-- **Robot** (tab): **size** with bumpers (no upper limit), **Edit the parts** (the robot editor, below), **swerve module order and full-scale speed**;
-- **Cameras** (tab): the camera editor, below;
+- **Robot** (tab): one line per setting, in groups: **Size** with bumpers (no upper limit), **Appearance** (how many parts, and **Edit** for the robot editor, below), **Swerve** module order and full-scale speed. Hover a line for what it does;
+- **Cameras** (tab): the camera editor, below: each camera's name and color, then its Estimate, Tag IDs and Tag positions as one line each, like the Field tab, and where it is mounted;
 - **Power** (tab): the power subsystems, below;
 - **Names** (tab): every field Brownout looks for by name, in folding groups (Power, Code and health, On the field), one line each showing what it found. Drop or type the right field on a wrong guess; the clear button goes back to finding it by name;
-- **Logs** (tab): which profile each open log uses (chosen per log and remembered per file; otherwise the best match of field names, else the last one used; several profiles are fine, for a practice robot), and the **favorite fields**;
+- **Logs** (tab): one line per open log with its color, the profile it uses (chosen per log and remembered per file; otherwise the best match of field names, else the last one used; several profiles are fine, for a practice robot), and the **favorite fields**;
 - the **controller layout** is set in the Controller panel;
 - **power subsystems** (subsystem editor):
   - **Suggest** groups motor currents by folder (`Subsystems/Elevator/...` becomes Elevator), preferring supply over stator current;
@@ -569,7 +569,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - per camera how often it saw a tag and where it was blind;
   - position and vision findings.
 
-  Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
+  It looks like the app: the same typeface (carried inside the page, which still fetches nothing), auto and teleop in greys (auto hatched), and red only for brownouts. Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
 
 - **CSV** (File menu, Ctrl+E): the active panel's fields over the selection, or the visible range, one column set per log.
 - **Panel pictures:** copy (Ctrl+Shift+C) or save a PNG (Shift-click the picture button).
@@ -583,7 +583,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - reopen the last session;
   - the **videos folder**;
   - brownout threshold (6.3 V roboRIO 1, 6.75 V roboRIO 2, or higher), season field, AprilTag map (built-in welded or AndyMark, or your own JSON).
-- **Appearance:** dark, light or high-contrast theme; the color of each log and of each robot mode. Logs you had kept at the old default colors move to the new ones.
+- **Appearance:** dark, light or high-contrast theme (in every theme the interface is grey, so color means a log; a switched-on button is a light fill in the dark themes and a soft grey one in the light theme, and checkboxes and sliders are grey too); the color of each log and of each robot mode. Logs you had kept at the old default colors move to the new ones.
 - **Robot:** the robot profile (section 12).
 - **Keybinds:** every shortcut can be rebound. Click a key and press the new one; a key already in use moves to the new command, and the old one is unbound. Reset one or all.
 - **Demo logs.**

@@ -10,6 +10,9 @@
   --accent: #d5dbe3;
   --accent-soft: rgba(213, 219, 227, 0.2);
   --on-accent: #15171c;
+  /* a lit (switched-on) control; the accent in dark themes, a softer grey in the light one */
+  --lit: #d5dbe3;
+  --on-lit: #15171c;
   --active-bg: #3a404b;
   --hover-bg: rgba(255, 255, 255, 0.06);
   --warn: #edc948;
@@ -178,9 +181,9 @@ code {
 /* lit = switched on: a light fill with dark text, the one strong thing a control can do */
 .tool-btn.active,
 .tool-btn.active:hover {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--lit);
+  border-color: var(--lit);
+  color: var(--on-lit);
 }
 .tool-btn.danger {
   color: var(--err);
@@ -241,7 +244,7 @@ code {
   border-left: 1px solid var(--line);
 }
 .view-switch .tool-btn.active {
-  color: var(--on-accent);
+  color: var(--on-lit);
   font-weight: 600;
 }
 /* hovering a segment brightens its label only: a filled hover read as a second lit segment,
@@ -557,6 +560,72 @@ code {
 }
 .cam-fold-body {
   padding-left: 18px;
+}
+/* a line of Robot setup that is not a field: a label on the left (as wide as a field line's), the control after it */
+.setup-line {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-height: 30px;
+  font-size: 12.5px;
+}
+.setup-line > select,
+.setup-line > .tool-select {
+  justify-self: start;
+  max-width: 100%;
+}
+.setup-line-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.setup-line-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.setup-line-text {
+  color: var(--fg2);
+}
+.log-mark {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+/* the camera and subsystem lists (Robot setup tabs and their dialogs): no boxes, a rule between items */
+.subsys-editor > .callout {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--fg2);
+}
+.subsys-editor > .subsys-card {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  padding: 10px 0 6px;
+}
+.subsys-editor > .subsys-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.subsys-editor > .subsys-card:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.subsys-editor > .hint {
+  padding-left: 0;
+}
+.subsys-editor .cam-slots {
+  gap: 1px;
 }
 .setup-hint {
   color: var(--fg2);
@@ -1716,6 +1785,34 @@ h4 {
 .setting-row.plain > span:first-child {
   flex: 1;
 }
+/* a folder setting: the path on its own line, the buttons at the top right */
+.setting-row.folder-row {
+  align-items: flex-start;
+}
+.setting-row.folder-row > span:first-child {
+  min-width: 0;
+}
+.folder-btns {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.folder-path {
+  display: block;
+  margin: 1px 0 3px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* native checkboxes, radios and sliders take the neutral accent, not the system blue */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--accent);
+}
 .setting-row input[type='checkbox'] {
   margin-top: 3px;
 }
@@ -2557,8 +2654,12 @@ h4 {
   color: var(--fg);
 }
 .channel.on {
-  background: var(--active-bg);
-  border-color: var(--accent);
+  background: var(--lit);
+  border-color: var(--lit);
+  color: var(--on-lit);
+}
+.channel.on b {
+  color: var(--on-lit);
 }
 .channel.taken {
   opacity: 0.5;
@@ -2616,16 +2717,16 @@ h4 {
 
 /* Camera editor */
 .cam-slot {
-  display: flex;
+  display: grid;
+  grid-template-columns: 116px auto auto;
+  justify-content: start;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  font-size: 12px;
+  column-gap: 10px;
+  margin-top: 2px;
+  font-size: 12.5px;
 }
 .cam-slot-label {
-  width: 118px;
-  flex: none;
-  color: var(--fg2);
+  min-width: 0;
 }
 .cam-slot-key {
   flex: 1;
@@ -3734,9 +3835,9 @@ h4 {
 }
 .strip-more:hover,
 .strip-more.on {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
+  background: var(--lit);
+  color: var(--on-lit);
+  border-color: var(--lit);
 }
 
 /* a panel's options view (components/PanelSheet.tsx): the panel large on the left, its options on the right */

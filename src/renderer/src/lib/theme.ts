@@ -20,6 +20,9 @@ export interface Palette {
   accent: string;
   /** Text on an accent-filled control. */
   onAccent: string;
+  /** Fill and text of a lit (switched-on) control, when it differs from the accent: on a light page a near-black fill shouts. */
+  lit?: string;
+  onLit?: string;
   activeBg: string;
   hoverBg: string;
   warn: string;
@@ -89,6 +92,8 @@ const PALETTES: Record<ThemeId, Palette> = {
     strong: '#000000',
     accent: '#2b3440',
     onAccent: '#ffffff',
+    lit: '#c4ccd6',
+    onLit: '#0f1318',
     activeBg: '#d9dee5',
     hoverBg: 'rgba(0,0,0,0.06)',
     warn: '#a87900',
@@ -209,6 +214,8 @@ export function applyTheme(): void {
   set('--warn-text', p.warnText);
   set('--accent-soft', withAlpha(p.accent, 0.2));
   set('--on-accent', p.onAccent);
+  set('--lit', p.lit ?? p.accent);
+  set('--on-lit', p.onLit ?? p.onAccent);
   root.dataset.theme = p.id;
   root.style.colorScheme = p.dark ? 'dark' : 'light';
 }
