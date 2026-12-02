@@ -247,8 +247,8 @@ const OUTLINE: Record<'xbox' | 'playstation', { start: [number, number]; segs: S
  * wider and taller, for the bumpers and triggers that wrap round the shoulders outside the body.
  */
 const PAD_W = 160;
-const FRAME_L = -12;
-const FRAME_W = 184;
+const FRAME_L = -10;
+const FRAME_W = 180;
 const PAD_TOP = 0;
 const PAD_H = 114;
 
@@ -277,8 +277,9 @@ function outlinePoints(kind: 'xbox' | 'playstation'): [number, number][] {
 
 /**
  * A strip that follows the right side of the outline, `d0` to `d1` pad units outside it: it starts
- * where the outline is past `fromU` and below `fromV`, and ends where it reaches `toV`. The bumper hugs
- * the top edge round the corner; the trigger is a separate strip further down the side.
+ * where the outline is past `fromU` and below `fromV`, and ends where it reaches `toV`. Both tuck under
+ * the body's edge: the bumper hugs the corner, and the trigger carries on down the side from under
+ * the bumper's end, so the two read as one shoulder.
  */
 interface Shoulder {
   fromU: number;
@@ -289,18 +290,20 @@ interface Shoulder {
 }
 const SHOULDERS: Record<'xbox' | 'playstation', { bumper: Shoulder; trigger: Shoulder }> = {
   xbox: {
-    bumper: { fromU: 102, fromV: 0, toV: 22, d0: -3, d1: 6 },
-    trigger: { fromU: 0, fromV: 28, toV: 54, d0: 3, d1: 10.5 },
+    bumper: { fromU: 122, fromV: 0, toV: 19, d0: -3, d1: 6 },
+    trigger: { fromU: 0, fromV: 15, toV: 46, d0: -3, d1: 7.5 },
   },
   playstation: {
-    bumper: { fromU: 108, fromV: 0, toV: 24, d0: -3, d1: 6 },
-    trigger: { fromU: 0, fromV: 30, toV: 56, d0: 3, d1: 10.5 },
+    bumper: { fromU: 124, fromV: 0, toV: 20, d0: -3, d1: 6 },
+    trigger: { fromU: 0, fromV: 16, toV: 48, d0: -3, d1: 7.5 },
   },
 };
 
 /** Where along its strip each shoulder control shows its name and takes its callout line. */
-const TRIGGER_LABEL_AT = 0.5;
-const BUMPER_LABEL_AT = 0.42;
+const TRIGGER_LABEL_AT = 0.6;
+const BUMPER_LABEL_AT = 0.4;
+/** Where the trigger's callout line meets it: high on the strip, so its label row comes before the face buttons'. */
+const TRIGGER_CALLOUT_AT = 0.35;
 
 /** The outline's points (with outward normals) that a strip follows, and their distance along it. */
 function shoulderTrack(kind: 'xbox' | 'playstation', sh: Shoulder) {
@@ -452,8 +455,8 @@ function drawPad(
     ctx.restore();
   }
 
-  // the shoulders, outside the body only: the bumper hugs the top edge round the corner, and the
-  // trigger rides down the side below it, filling from its lower end as it is pulled
+  // the shoulders, outside the body only: the bumper hugs the corner, and the trigger runs on down
+  // the side from under it, filling from its lower end as it is pulled
   const sh = SHOULDERS[kind];
   ctx.save();
   const outside = new Path2D();
@@ -499,10 +502,10 @@ function drawPad(
     ctx.fill(bump);
     ctx.stroke(bump);
     // names: the trigger's on the part that shows below the bumper, the bumper's on its corner
-    const [tu, tv] = shoulderPoint(kind, sh.trigger, TRIGGER_LABEL_AT, (sh.trigger.d0 + sh.trigger.d1) / 2, left);
-    caption(left ? (ps ? 'L2' : 'LT') : ps ? 'R2' : 'RT', tu, tv, 5, pull >= 1 - TRIGGER_LABEL_AT ? litInk : pal.fg2);
+    const [tu, tv] = shoulderPoint(kind, sh.trigger, TRIGGER_LABEL_AT, sh.trigger.d1 / 2, left);
+    caption(left ? (ps ? 'L2' : 'LT') : ps ? 'R2' : 'RT', tu, tv, 4.5, pull >= 1 - TRIGGER_LABEL_AT ? litInk : pal.fg2);
     const [bu, bv] = shoulderPoint(kind, sh.bumper, BUMPER_LABEL_AT, sh.bumper.d1 / 2, left);
-    caption(left ? (ps ? 'L1' : 'LB') : ps ? 'R1' : 'RB', bu, bv, 5, bumperOn ? litInk : pal.fg2);
+    caption(left ? (ps ? 'L1' : 'LB') : ps ? 'R1' : 'RB', bu, bv, 4.5, bumperOn ? litInk : pal.fg2);
   };
   shoulder(true);
   shoulder(false);
@@ -788,10 +791,10 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
     return c(id, name, left ? 'l' : 'r', u, v, 0.5, v, left ? -3 : 3, read);
   };
   const shoulders = [
-    shoulder('lt', ps ? 'L2' : 'LT', true, sh.trigger, TRIGGER_LABEL_AT, trigger(map.lt)),
-    shoulder('lb', ps ? 'L1' : 'LB', true, sh.bumper, BUMPER_LABEL_AT - 0.22, button(map.lb)),
-    shoulder('rt', ps ? 'R2' : 'RT', false, sh.trigger, TRIGGER_LABEL_AT, trigger(map.rt)),
-    shoulder('rb', ps ? 'R1' : 'RB', false, sh.bumper, BUMPER_LABEL_AT - 0.22, button(map.rb)),
+    shoulder('lt', ps ? 'L2' : 'LT', true, sh.trigger, TRIGGER_CALLOUT_AT, trigger(map.lt)),
+    shoulder('lb', ps ? 'L1' : 'LB', true, sh.bumper, BUMPER_LABEL_AT - 0.2, button(map.lb)),
+    shoulder('rt', ps ? 'R2' : 'RT', false, sh.trigger, TRIGGER_CALLOUT_AT, trigger(map.rt)),
+    shoulder('rb', ps ? 'R1' : 'RB', false, sh.bumper, BUMPER_LABEL_AT - 0.2, button(map.rb)),
   ];
   if (ps)
     return [
