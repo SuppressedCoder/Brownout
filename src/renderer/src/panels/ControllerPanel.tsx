@@ -162,13 +162,13 @@ function drawControllers(dc: DrawContext, id: string) {
       const cw = width / cols - 16 - (callouts ? 2 * (CALLOUT_W + CALLOUT_GAP) : 0);
       const ch = height / rows - cap - 14;
       if (callouts && ch < rowsNeeded * 24) continue;
-      const sc = Math.min(cw / PAD_W, ch / PAD_H);
+      const sc = Math.min(cw / FRAME_W, ch / PAD_H);
       if (sc > best.s) best = { cols, s: sc };
     }
     return best;
   };
   const withCallouts = fit(true);
-  const callouts = withCallouts.s * PAD_W >= 170;
+  const callouts = withCallouts.s * FRAME_W >= 200;
   const cols = callouts ? withCallouts.cols : fit(false).cols;
   const rows = Math.ceil(logs.length / cols);
   const cellW = width / cols;
@@ -224,8 +224,8 @@ const OUTLINE: Record<'xbox' | 'playstation', { start: [number, number]; segs: S
       [150, 17, 156, 30, 158, 48],
       [161, 70, 160, 92, 152, 102],
       [146, 110, 132, 111, 126, 102],
-      [120, 93, 114, 80, 104, 76],
-      [94, 73, 86, 73, 80, 73],
+      [120, 94, 114, 84, 104, 80],
+      [94, 77, 86, 77, 80, 77],
     ],
   },
   // DualSense: a flat top with the touchpad between the shoulders, long grips that splay outward
@@ -242,10 +242,143 @@ const OUTLINE: Record<'xbox' | 'playstation', { start: [number, number]; segs: S
   },
 };
 
-/** Pad units: the drawing spans x 0..160 and y -16..112 (the triggers stick up above the top edge). */
+/**
+ * Pad units: the body spans x 0..160 (its center line at x = 80). The drawing's frame is a little
+ * wider and taller, for the bumpers and triggers that wrap round the shoulders outside the body.
+ */
 const PAD_W = 160;
-const PAD_TOP = -16;
-const PAD_H = 128;
+const FRAME_L = -12;
+const FRAME_W = 184;
+const PAD_TOP = 0;
+const PAD_H = 114;
+
+/** Points along the right half of the outline (pad units), from the top middle round the grip. */
+const outlineSamples = new Map<string, [number, number][]>();
+function outlinePoints(kind: 'xbox' | 'playstation'): [number, number][] {
+  const hit = outlineSamples.get(kind);
+  if (hit) return hit;
+  const { start, segs } = OUTLINE[kind];
+  const pts: [number, number][] = [start];
+  let p0 = start;
+  for (const [a, b, c, d, e, f] of segs) {
+    for (let i = 1; i <= 32; i++) {
+      const t = i / 32;
+      const m = 1 - t;
+      pts.push([
+        m * m * m * p0[0] + 3 * m * m * t * a + 3 * m * t * t * c + t * t * t * e,
+        m * m * m * p0[1] + 3 * m * m * t * b + 3 * m * t * t * d + t * t * t * f,
+      ]);
+    }
+    p0 = [e, f];
+  }
+  outlineSamples.set(kind, pts);
+  return pts;
+}
+
+/**
+ * A strip that follows the right side of the outline, `d0` to `d1` pad units outside it: it starts
+ * where the outline is past `fromU` and below `fromV`, and ends where it reaches `toV`. The bumper hugs
+ * the top edge round the corner; the trigger is a separate strip further down the side.
+ */
+interface Shoulder {
+  fromU: number;
+  fromV: number;
+  toV: number;
+  d0: number;
+  d1: number;
+}
+const SHOULDERS: Record<'xbox' | 'playstation', { bumper: Shoulder; trigger: Shoulder }> = {
+  xbox: {
+    bumper: { fromU: 102, fromV: 0, toV: 22, d0: -3, d1: 6 },
+    trigger: { fromU: 0, fromV: 28, toV: 54, d0: 3, d1: 10.5 },
+  },
+  playstation: {
+    bumper: { fromU: 108, fromV: 0, toV: 24, d0: -3, d1: 6 },
+    trigger: { fromU: 0, fromV: 30, toV: 56, d0: 3, d1: 10.5 },
+  },
+};
+
+/** Where along its strip each shoulder control shows its name and takes its callout line. */
+const TRIGGER_LABEL_AT = 0.5;
+const BUMPER_LABEL_AT = 0.42;
+
+/** The outline's points (with outward normals) that a strip follows, and their distance along it. */
+function shoulderTrack(kind: 'xbox' | 'playstation', sh: Shoulder) {
+  const all = outlinePoints(kind);
+  const pts: { u: number; v: number; nu: number; nv: number; at: number }[] = [];
+  let on = false;
+  for (let i = 1; i < all.length - 1; i++) {
+    const [u, v] = all[i];
+    if (!on && u >= sh.fromU && v >= sh.fromV) on = true;
+    if (!on) continue;
+    const du = all[i + 1][0] - all[i - 1][0];
+    const dv = all[i + 1][1] - all[i - 1][1];
+    const len = Math.hypot(du, dv) || 1;
+    const prev = pts[pts.length - 1];
+    pts.push({ u, v, nu: dv / len, nv: -du / len, at: prev ? prev.at + Math.hypot(u - prev.u, v - prev.v) : 0 });
+    if (v >= sh.toV) break;
+  }
+  return pts;
+}
+
+/**
+ * A point of a strip: `f` of the way along it (0 at the top edge, 1 at the side) and `d` outside the
+ * outline, on the right shoulder or mirrored onto the left one.
+ */
+function shoulderPoint(kind: 'xbox' | 'playstation', sh: Shoulder, f: number, d: number, left: boolean): [number, number] {
+  const pts = shoulderTrack(kind, sh);
+  const want = Math.max(0, Math.min(1, f)) * pts[pts.length - 1].at;
+  let i = 1;
+  while (i < pts.length - 1 && pts[i].at < want) i++;
+  const a = pts[i - 1];
+  const b = pts[i];
+  const t = b.at > a.at ? (want - a.at) / (b.at - a.at) : 0;
+  const u = a.u + (b.u - a.u) * t + (a.nu + (b.nu - a.nu) * t) * d;
+  const v = a.v + (b.v - a.v) * t + (a.nv + (b.nv - a.nv) * t) * d;
+  return [left ? PAD_W - u : u, v];
+}
+
+/** The outline of a strip, with round ends. */
+function shoulderPath(kind: 'xbox' | 'playstation', sh: Shoulder, left: boolean, P: (u: number, v: number) => [number, number]): Path2D {
+  const pts = shoulderTrack(kind, sh);
+  const L = pts[pts.length - 1].at;
+  const n = Math.max(2, pts.length);
+  const at = (k: number) => k / n;
+  const outer: [number, number][] = [];
+  const inner: [number, number][] = [];
+  for (let k = 0; k <= n; k++) {
+    outer.push(shoulderPoint(kind, sh, at(k), sh.d1, left));
+    inner.push(shoulderPoint(kind, sh, at(k), sh.d0, left));
+  }
+  // a round end: half a circle across the strip, bulging along it
+  const cap = (f: number, dir: 1 | -1): [number, number][] => {
+    if (L === 0) return [];
+    const r = (sh.d1 - sh.d0) / 2;
+    const mid = (sh.d0 + sh.d1) / 2;
+    const c = shoulderPoint(kind, sh, f, mid, left);
+    const o = shoulderPoint(kind, sh, f, sh.d1, left);
+    const e = 0.5 / L;
+    const fw = shoulderPoint(kind, sh, Math.min(1, f + e), mid, left);
+    const bw = shoulderPoint(kind, sh, Math.max(0, f - e), mid, left);
+    const tl = Math.hypot(fw[0] - bw[0], fw[1] - bw[1]) || 1;
+    const tu = (fw[0] - bw[0]) / tl;
+    const tv = (fw[1] - bw[1]) / tl;
+    const nu = (o[0] - c[0]) / r;
+    const nv = (o[1] - c[1]) / r;
+    const out: [number, number][] = [];
+    for (let k = 1; k < 12; k++) {
+      const th = (Math.PI * k) / 12;
+      // from the outer side round the end to the inner side
+      out.push([c[0] + nu * r * Math.cos(th) + dir * tu * r * Math.sin(th), c[1] + nv * r * Math.cos(th) + dir * tv * r * Math.sin(th)]);
+    }
+    return out;
+  };
+  const ring: [number, number][] = [...outer, ...cap(1, 1), ...inner.reverse(), ...cap(0, -1).reverse()];
+  const path = new Path2D();
+  ring.forEach(([u, v], k) => (k ? path.lineTo(...P(u, v)) : path.moveTo(...P(u, v))));
+  path.closePath();
+  return path;
+}
 
 function outlinePath(kind: 'xbox' | 'playstation', P: (u: number, v: number) => [number, number]): Path2D {
   const { start, segs } = OUTLINE[kind];
@@ -278,9 +411,9 @@ function drawPad(
   underControls?: (frame: PadFrame) => void,
 ): PadFrame | null {
   const map = PAD_MAPS[kind];
-  const s = Math.min(w / PAD_W, h / PAD_H);
-  if (s * PAD_W < 90) return null;
-  const ox = x + (w - s * PAD_W) / 2;
+  const s = Math.min(w / FRAME_W, h / PAD_H);
+  if (s * FRAME_W < 100) return null;
+  const ox = x + (w - s * FRAME_W) / 2 - FRAME_L * s;
   const oy = y + (h - s * PAD_H) / 2 - PAD_TOP * s;
   const P = (u: number, v: number): [number, number] => [ox + u * s, oy + v * s];
   const on = (n: number | undefined) => n !== undefined && !!st.buttons[n - 1];
@@ -302,46 +435,6 @@ function drawPad(
   };
   ctx.lineJoin = 'round';
 
-  // triggers peek above the bumpers; they fill from the bottom as they are pulled
-  const trigger = (i: number, u: number, name: string) => {
-    let v = axis(i);
-    if (map.triggerBipolar) v = (v + 1) / 2;
-    v = Math.max(0, Math.min(1, v));
-    const [bx, by] = P(u, PAD_TOP + 2);
-    const bw = 28 * s;
-    const bh = 15 * s;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, bw, bh, [6 * s, 6 * s, 2 * s, 2 * s]);
-    ctx.fillStyle = well;
-    ctx.fill();
-    ctx.save();
-    ctx.clip();
-    ctx.fillStyle = lit;
-    ctx.fillRect(bx, by + bh * (1 - v), bw, bh * v);
-    ctx.restore();
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    caption(name, u + 14, PAD_TOP + 9.5, 6, v > 0.5 ? litInk : pal.fg2);
-  };
-  trigger(map.lt, 24, ps ? 'L2' : 'LT');
-  trigger(map.rt, PAD_W - 24 - 28, ps ? 'R2' : 'RT');
-
-  // bumpers along the shoulders
-  const bumper = (n: number, u: number, name: string) => {
-    const [bx, by] = P(u, 1);
-    ctx.beginPath();
-    ctx.roundRect(bx, by, 40 * s, 10 * s, [5 * s, 5 * s, 2 * s, 2 * s]);
-    ctx.fillStyle = on(n) ? lit : well;
-    ctx.fill();
-    ctx.strokeStyle = line;
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    caption(name, u + 20, 6.5, 6, on(n) ? litInk : pal.fg2);
-  };
-  bumper(map.lb, 16, ps ? 'L1' : 'LB');
-  bumper(map.rb, PAD_W - 16 - 40, ps ? 'R1' : 'RB');
-
   // the body
   const body = outlinePath(kind, P);
   const shade = ctx.createLinearGradient(0, P(0, 8)[1], 0, P(0, 112)[1]);
@@ -358,6 +451,65 @@ function drawPad(
     underControls({ P, s });
     ctx.restore();
   }
+
+  // the shoulders, outside the body only: the bumper hugs the top edge round the corner, and the
+  // trigger rides down the side below it, filling from its lower end as it is pulled
+  const sh = SHOULDERS[kind];
+  ctx.save();
+  const outside = new Path2D();
+  outside.rect(x - 4, y - 4, w + 8, h + 8);
+  outside.addPath(body);
+  ctx.clip(outside, 'evenodd');
+  const shoulder = (left: boolean) => {
+    let pull = axis(left ? map.lt : map.rt);
+    if (map.triggerBipolar) pull = (pull + 1) / 2;
+    pull = Math.max(0, Math.min(1, pull));
+    const trig = shoulderPath(kind, sh.trigger, left, P);
+    ctx.fillStyle = well;
+    ctx.fill(trig);
+    if (pull > 0.01) {
+      // everything past a cut across the strip, `pull` of the way up from its lower end
+      ctx.save();
+      ctx.clip(trig);
+      ctx.fillStyle = lit;
+      if (pull > 0.98) ctx.fill(trig);
+      else {
+        const f = 1 - pull;
+        const a = shoulderPoint(kind, sh.trigger, f, sh.trigger.d0 - 4, left);
+        const b = shoulderPoint(kind, sh.trigger, f, sh.trigger.d1 + 4, left);
+        const c = shoulderPoint(kind, sh.trigger, Math.min(1, f + 0.05), sh.trigger.d0 - 4, left);
+        const tl = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+        const far = 400 / tl;
+        const cut = new Path2D();
+        cut.moveTo(...P(...a));
+        cut.lineTo(...P(...b));
+        cut.lineTo(...P(b[0] + (c[0] - a[0]) * far, b[1] + (c[1] - a[1]) * far));
+        cut.lineTo(...P(a[0] + (c[0] - a[0]) * far, a[1] + (c[1] - a[1]) * far));
+        cut.closePath();
+        ctx.fill(cut);
+      }
+      ctx.restore();
+    }
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    ctx.stroke(trig);
+    const bumperOn = on(left ? map.lb : map.rb);
+    const bump = shoulderPath(kind, sh.bumper, left, P);
+    ctx.fillStyle = bumperOn ? lit : pal.bg3;
+    ctx.fill(bump);
+    ctx.stroke(bump);
+    // names: the trigger's on the part that shows below the bumper, the bumper's on its corner
+    const [tu, tv] = shoulderPoint(kind, sh.trigger, TRIGGER_LABEL_AT, (sh.trigger.d0 + sh.trigger.d1) / 2, left);
+    caption(left ? (ps ? 'L2' : 'LT') : ps ? 'R2' : 'RT', tu, tv, 5, pull >= 1 - TRIGGER_LABEL_AT ? litInk : pal.fg2);
+    const [bu, bv] = shoulderPoint(kind, sh.bumper, BUMPER_LABEL_AT, sh.bumper.d1 / 2, left);
+    caption(left ? (ps ? 'L1' : 'LB') : ps ? 'R1' : 'RB', bu, bv, 5, bumperOn ? litInk : pal.fg2);
+  };
+  shoulder(true);
+  shoulder(false);
+  ctx.restore();
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1.5;
+  ctx.stroke(body);
 
   // a stick: the well, and the cap pushed the way the stick is (lit while clicked in)
   const stick = (xi: number, yi: number, press: number, u: number, v: number) => {
@@ -441,7 +593,7 @@ function drawPad(
       return;
     }
     const a = 4 * s; // half the arm width
-    const L = 12 * s; // arm length from the center
+    const L = 11 * s; // arm length from the center
     const cross = new Path2D();
     cross.moveTo(cx - a, cy - L);
     cross.lineTo(cx + a, cy - L);
@@ -565,8 +717,8 @@ function drawPad(
     small(map.back, 68, 40, 7, 5); // View
     small(map.start, 92, 40, 7, 5); // Menu
     stick(map.lx, map.ly, map.ls, 38, 40);
-    dpad(58, 64);
-    stick(map.rx, map.ry, map.rs, 102, 64);
+    dpad(58, 62);
+    stick(map.rx, map.ry, map.rs, 102, 62);
     faces(122, 40);
   }
   return { P, s };
@@ -629,10 +781,21 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
     du,
     read,
   });
+  // the shoulders: a dot on each strip's outer edge, the label level with it
+  const sh = SHOULDERS[kind];
+  const shoulder = (id: string, name: string, left: boolean, strip: Shoulder, at: number, read: Control['read']) => {
+    const [u, v] = shoulderPoint(kind, strip, at, strip.d1 - 1.5, left);
+    return c(id, name, left ? 'l' : 'r', u, v, 0.5, v, left ? -3 : 3, read);
+  };
+  const shoulders = [
+    shoulder('lt', ps ? 'L2' : 'LT', true, sh.trigger, TRIGGER_LABEL_AT, trigger(map.lt)),
+    shoulder('lb', ps ? 'L1' : 'LB', true, sh.bumper, BUMPER_LABEL_AT - 0.22, button(map.lb)),
+    shoulder('rt', ps ? 'R2' : 'RT', false, sh.trigger, TRIGGER_LABEL_AT, trigger(map.rt)),
+    shoulder('rb', ps ? 'R1' : 'RB', false, sh.bumper, BUMPER_LABEL_AT - 0.22, button(map.rb)),
+  ];
   if (ps)
     return [
-      c('lt', 'L2', 'l', 30, -6, 6, -10, -12, trigger(map.lt)),
-      c('lb', 'L1', 'l', 24, 6, 4, 4, -10, button(map.lb)),
+      ...shoulders,
       c('back', 'Create', 'l', 50, 19, 4, 14, -10, button(map.back)),
       c('up', 'D-pad up', 'l', 36, 28.5, 0.5, 25, -8, pov(0, -1)),
       c('left', 'D-pad left', 'l', 24.5, 40, 0.5, 40, -6, pov(-1, 0)),
@@ -640,8 +803,6 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
       c('down', 'D-pad down', 'l', 36, 51.5, 0.5, 58, -8, pov(0, 1)),
       c('ls', 'Left stick', 'l', 57, 68, 11, 76, -17, stick(map.lx, map.ly, map.ls)),
       c('guide', 'PS button', 'l', 80, 66, 4, 90, -10, button(map.guide)),
-      c('rt', 'R2', 'r', 130, -6, 6, -10, 12, trigger(map.rt)),
-      c('rb', 'R1', 'r', 136, 6, 4, 4, 10, button(map.rb)),
       c('start', 'Options', 'r', 110, 19, 4, 12, 10, button(map.start)),
       c('touchpad', 'Touchpad', 'r', 104, 24, 0.5, 21, 5, button(map.touchpad)),
       c('north', map.face[3], 'r', 124, 40 - 10, 6, 30, 12, button(map.north)),
@@ -651,22 +812,19 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
       c('rs', 'Right stick', 'r', 103, 68, 11, 80, 17, stick(map.rx, map.ry, map.rs)),
     ];
   return [
-    c('lt', 'LT', 'l', 30, -6, 6, -10, -12, trigger(map.lt)),
-    c('lb', 'LB', 'l', 24, 6, 4, 4, -10, button(map.lb)),
+    ...shoulders,
     c('back', 'View', 'l', 68, 40, 4, 16, -8, button(map.back)),
     c('ls', 'Left stick', 'l', 38, 40, 11, 30, -17, stick(map.lx, map.ly, map.ls)),
-    c('up', 'D-pad up', 'l', 58, 52.5, 0.5, 54, -10, pov(0, -1)),
-    c('left', 'D-pad left', 'l', 46.5, 64, 0.5, 66, -6, pov(-1, 0)),
-    c('down', 'D-pad down', 'l', 58, 75.5, 0.5, 80, -10, pov(0, 1)),
-    c('right', 'D-pad right', 'l', 69.5, 64, 0.5, 94, 0, pov(1, 0)),
-    c('rt', 'RT', 'r', 130, -6, 6, -10, 12, trigger(map.rt)),
-    c('rb', 'RB', 'r', 136, 6, 4, 4, 10, button(map.rb)),
+    c('up', 'D-pad up', 'l', 58, 51.5, 0.5, 52, -10, pov(0, -1)),
+    c('left', 'D-pad left', 'l', 47.5, 62, 0.5, 64, -6, pov(-1, 0)),
+    c('down', 'D-pad down', 'l', 58, 72.5, 0.5, 78, -10, pov(0, 1)),
+    c('right', 'D-pad right', 'l', 68.5, 62, 0.5, 92, 0, pov(1, 0)),
     c('start', 'Menu', 'r', 92, 40, 4, 12, 9, button(map.start)),
     c('west', map.face[2], 'r', 112, 40, 6, 22, 0, button(map.west)),
     c('north', map.face[3], 'r', 122, 30, 6, 31, 12, button(map.north)),
     c('east', map.face[1], 'r', 132, 40, 6, 42, 8, button(map.east)),
     c('south', map.face[0], 'r', 122, 50, 6, 56, 12, button(map.south)),
-    c('rs', 'Right stick', 'r', 102, 64, 11, 72, 17, stick(map.rx, map.ry, map.rs)),
+    c('rs', 'Right stick', 'r', 102, 62, 11, 72, 17, stick(map.rx, map.ry, map.rs)),
   ];
 }
 
@@ -731,8 +889,8 @@ function drawCallouts(
   profileId: string,
 ) {
   const { P, s } = frame;
-  const [padL] = P(0, 0);
-  const [padR] = P(PAD_W, 0);
+  const [padL] = P(FRAME_L, 0);
+  const [padR] = P(FRAME_L + FRAME_W, 0);
   const controls = controlsFor(kind);
   for (const side of ['l', 'r'] as const) {
     const list = controls.filter((c) => c.side === side).sort((a, b) => a.row - b.row);

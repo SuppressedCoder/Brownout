@@ -1693,6 +1693,15 @@ async function main() {
       calls.length === 16 && calls.some((c) => c.name === 'A') && calls.some((c) => c.id === 'ls') && calls.some((c) => c.id === 'lt'),
       JSON.stringify(calls.map((c) => c.id)),
     );
+    {
+      // the triggers ride down the outer sides below the bumpers, so their labels come lower
+      const y = (id: string) => calls.find((c) => c.id === id)?.y ?? NaN;
+      check(
+        'the triggers sit on the sides, below the bumpers',
+        y('lt') > y('lb') + 20 && y('rt') > y('rb') + 20,
+        JSON.stringify([y('lb'), y('lt'), y('rb'), y('rt')]),
+      );
+    }
     const south = calls.find((c) => c.id === 'south');
     const host = await page.locator('.controller-panel .canvas-host').first().boundingBox();
     if (south && host) {
