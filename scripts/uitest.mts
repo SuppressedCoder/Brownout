@@ -1687,6 +1687,14 @@ async function main() {
     await page.evaluate(`window.__brownout.timeStore.set({ cursor: 61.3 })`);
     await page.waitForTimeout(500);
     type Callout = { id: string; name: string; x: number; y: number };
+    const usedCalls = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
+    check(
+      'by default only the controls used in the log get a label',
+      usedCalls.length > 0 && usedCalls.length < 16 && (await page.locator('[data-testid=controller-labels]').inputValue()) === 'used',
+      JSON.stringify(usedCalls.map((c) => c.id)),
+    );
+    await page.locator('[data-testid=controller-labels]').selectOption('all');
+    await page.waitForTimeout(300);
     const calls = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
     check(
       'with room, every control of the pad gets a labelled callout',
@@ -1717,6 +1725,26 @@ async function main() {
     );
     check('double-clicking a callout names what that button does, in the robot profile', labels.south === 'Intake', JSON.stringify(labels));
     await page.screenshot({ path: resolve(outDir, 'ui-controller-callouts.png') });
+    {
+      // a control the log never uses still gets its label once it has a name
+      const unused = calls.map((c) => c.id).find((id) => !usedCalls.some((c) => c.id === id) && id !== 'south');
+      await page.evaluate(
+        `(() => { const s = window.__brownout; const l = s.sessionStore.get().logs[0]; s.profileStore.set((st) => ({ profiles: st.profiles.map((p) => p.id === l.profileId ? { ...p, controllerLabels: { ...p.controllerLabels, ${JSON.stringify(unused ?? 'none')}: 'Named' } } : p) })); })()`,
+      );
+      await page.locator('[data-testid=controller-labels]').selectOption('used');
+      await page.waitForTimeout(300);
+      const again = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
+      check(
+        'a named control keeps its label when only used controls are labelled',
+        !!unused && again.some((c) => c.id === unused),
+        `${unused} ${JSON.stringify(again.map((c) => c.id))}`,
+      );
+      await page.screenshot({ path: resolve(outDir, 'ui-controller-used.png') });
+      await page.locator('[data-testid=controller-labels]').selectOption('none');
+      await page.waitForTimeout(300);
+      check('Labels: None draws the pad alone', (await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`)).length === 0);
+      await page.locator('[data-testid=controller-labels]').selectOption('used');
+    }
     await page.evaluate(
       `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(pid)}]: { ...st.panels[${JSON.stringify(pid)}], source: 'all' } } })); })()`,
     );

@@ -6,7 +6,19 @@ import { createStore } from './store';
 import type { IconName } from '../lib/icons';
 
 export type PanelType =
-  'graph' | 'table' | 'console' | 'field' | 'stats' | 'power' | 'paths' | 'compare' | 'info' | 'swerve' | 'controller' | 'commands' | 'video';
+  | 'graph'
+  | 'table'
+  | 'console'
+  | 'field'
+  | 'stats'
+  | 'power'
+  | 'paths'
+  | 'compare'
+  | 'info'
+  | 'swerve'
+  | 'controller'
+  | 'commands'
+  | 'video';
 
 export interface GraphSeriesRef {
   key: string;
@@ -90,6 +102,11 @@ export interface ControllerSettings {
   source: string;
   /** Driver Station slot, 0 to 5. */
   index: number;
+  /**
+   * Which controls get a callout: 'used' (default) only those pressed or moved somewhere in the log,
+   * or named in the robot profile; 'all' every control; 'none' the drawing alone.
+   */
+  labels?: 'used' | 'all' | 'none';
 }
 export interface CommandsSettings {
   type: 'commands';

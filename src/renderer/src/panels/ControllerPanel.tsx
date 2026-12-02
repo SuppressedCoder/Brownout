@@ -61,6 +61,37 @@ function stateAt(log: LogEntry, keys: ControllerKeys, raw: number): PadState {
   };
 }
 
+/**
+ * The controls pressed or moved anywhere in a log (stick past a fifth of its travel, trigger past a
+ * tenth), found once per log, controller slot and pad kind. Null while the controller's fields are
+ * still loading, or when the log has no samples to judge by.
+ */
+const usedCache = new WeakMap<object, Map<string, Set<string>>>();
+function usedControls(log: LogEntry, keys: ControllerKeys, kind: 'xbox' | 'playstation'): Set<string> | null {
+  const series = [keys.buttons, keys.axes, keys.povs].filter((k): k is string => !!k).map((k) => client.peekSeries(log.id, k));
+  if (!series.length || series.some((x) => !x)) return null;
+  const anchor = series[0]!;
+  let m = usedCache.get(anchor);
+  if (!m) usedCache.set(anchor, (m = new Map()));
+  const hit = m.get(kind);
+  if (hit) return hit;
+  const controls = controlsFor(kind);
+  const used = new Set<string>();
+  const times = series.flatMap((x) => Array.from(x!.t as ArrayLike<number>));
+  if (!times.length) return null;
+  const step = Math.max(1, Math.floor(times.length / 40000));
+  for (let i = 0; i < times.length && used.size < controls.length; i += step) {
+    const st = stateAt(log, keys, times[i]);
+    for (const c of controls) {
+      if (used.has(c.id)) continue;
+      const r = c.read(st);
+      if (r.pressed || r.used) used.add(c.id);
+    }
+  }
+  m.set(kind, used);
+  return used;
+}
+
 export function ControllerPanel({ id }: { id: string }) {
   const settings = useStore(panelStore, (s) => s.panels[id] as ControllerSettings);
   const logs = useStore(sessionStore, (s) => s.logs.filter((l) => l.visible));
@@ -92,6 +123,20 @@ export function ControllerPanel({ id }: { id: string }) {
               ['list', 'Plain list'],
             ]}
             title="Which controller to draw. From its name picks Xbox, PlayStation or the plain list from the name the Driver Station reports. Saved in the robot profile."
+          />
+        </ToolGroup>
+        <ToolGroup className="hdr-label" low>
+          Labels
+          <ToolSelect
+            value={settings.labels ?? 'used'}
+            onChange={(v) => updatePanel<ControllerSettings>(id, { labels: v as ControllerSettings['labels'] })}
+            options={[
+              ['used', 'Used'],
+              ['all', 'All'],
+              ['none', 'None'],
+            ]}
+            title="Which controls get a label beside the pad: Used labels only the controls pressed or moved somewhere in the log (and any you named), All labels every control, None shows the drawing alone"
+            testId="controller-labels"
           />
         </ToolGroup>
         <ToolSelect
@@ -167,8 +212,9 @@ function drawControllers(dc: DrawContext, id: string) {
     }
     return best;
   };
+  const labels = settings.labels ?? 'used';
   const withCallouts = fit(true);
-  const callouts = withCallouts.s * FRAME_W >= 200;
+  const callouts = labels !== 'none' && withCallouts.s * FRAME_W >= 200;
   const cols = callouts ? withCallouts.cols : fit(false).cols;
   const rows = Math.ceil(logs.length / cols);
   const cellW = width / cols;
@@ -192,7 +238,10 @@ function drawControllers(dc: DrawContext, id: string) {
     else {
       const side = callouts ? CALLOUT_W + CALLOUT_GAP : 0;
       drawPad(ctx, pal, st, layout, log.color, x0 + 8 + side, y0 + 6, cellW - 16 - 2 * side, cellH - cap - 8, (frame) => {
-        if (callouts) drawCallouts(ctx, pal, st, layout, log.color, frame, y0 + 6, y0 + cellH - cap - 4, profile.controllerLabels, hits, profile.id);
+        if (callouts) {
+          const only = labels === 'used' ? usedControls(log, keys, layout) : null;
+          drawCallouts(ctx, pal, st, layout, log.color, frame, y0 + 6, y0 + cellH - cap - 4, profile.controllerLabels, hits, profile.id, only);
+        }
       });
     }
     ctx.textAlign = 'center';
@@ -236,8 +285,8 @@ const OUTLINE: Record<'xbox' | 'playstation', { start: [number, number]; segs: S
       [151, 15, 157, 27, 159, 44],
       [162, 66, 166, 92, 158, 106],
       [151, 115, 135, 114, 129, 104],
-      [123, 94, 117, 84, 107, 80],
-      [97, 77, 86, 77, 80, 77],
+      [123, 97, 117, 89, 107, 86],
+      [97, 84, 86, 84, 80, 84],
     ],
   },
 };
@@ -701,8 +750,8 @@ function drawPad(
     small(map.start, 110, 19, 3.5, 8); // Options
     dpad(36, 40);
     faces(124, 40);
-    stick(map.lx, map.ly, map.ls, 57, 68);
-    stick(map.rx, map.ry, map.rs, 103, 68);
+    stick(map.lx, map.ly, map.ls, 57, 67);
+    stick(map.rx, map.ry, map.rs, 103, 67);
     // PS button between the sticks
     const [gx, gy] = P(80, 66);
     ctx.beginPath();
@@ -749,7 +798,8 @@ interface Control {
   row: number;
   /** The leader's elbow: this far (pad units) from the control along u, at the label's height. */
   du: number;
-  read: (st: PadState) => { pressed: boolean; moved?: boolean; value?: string };
+  /** `used`: moved far enough to count as used (a stick past a fifth of its travel, a trigger past a tenth). */
+  read: (st: PadState) => { pressed: boolean; moved?: boolean; used?: boolean; value?: string };
 }
 
 /**
@@ -764,13 +814,13 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
     let v = st.axes[i] ?? 0;
     if (map.triggerBipolar) v = (v + 1) / 2;
     v = Math.max(0, Math.min(1, v));
-    return { pressed: v > 0.5, moved: v > 0.02, value: `${Math.round(v * 100)}%` };
+    return { pressed: v > 0.5, moved: v > 0.02, used: v >= 0.1, value: `${Math.round(v * 100)}%` };
   };
   const stick = (xi: number, yi: number, press: number) => (st: PadState) => {
     const x = st.axes[xi] ?? 0;
     const y = st.axes[yi] ?? 0;
     const f = (n: number) => `${n >= 0 ? '+' : '-'}${Math.abs(n).toFixed(2)}`;
-    return { pressed: !!st.buttons[press - 1], moved: Math.hypot(x, y) > 0.05, value: `x ${f(x)}  y ${f(y)}` };
+    return { pressed: !!st.buttons[press - 1], moved: Math.hypot(x, y) > 0.05, used: Math.hypot(x, y) >= 0.2, value: `x ${f(x)}  y ${f(y)}` };
   };
   const pov = (dx: number, dy: number) => (st: PadState) => ({
     pressed: !!st.pov && ((dx !== 0 && st.pov.x === dx) || (dy !== 0 && st.pov.y === -dy)),
@@ -806,7 +856,7 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
       c('left', 'D-pad left', 'l', 24.5, 40, 0.5, 40, -6, pov(-1, 0)),
       c('right', 'D-pad right', 'l', 47.5, 40, 0.5, 48, 6, pov(1, 0)),
       c('down', 'D-pad down', 'l', 36, 51.5, 0.5, 58, -8, pov(0, 1)),
-      c('ls', 'Left stick', 'l', 57, 68, 11, 76, -17, stick(map.lx, map.ly, map.ls)),
+      c('ls', 'Left stick', 'l', 57, 67, 11, 76, -17, stick(map.lx, map.ly, map.ls)),
       c('guide', 'PS button', 'l', 80, 66, 4, 90, -10, button(map.guide)),
       c('start', 'Options', 'r', 110, 19, 4, 12, 10, button(map.start)),
       c('touchpad', 'Touchpad', 'r', 104, 24, 0.5, 21, 5, button(map.touchpad)),
@@ -814,7 +864,7 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
       c('east', map.face[1], 'r', 134, 40, 6, 41, 8, button(map.east)),
       c('south', map.face[0], 'r', 124, 50, 6, 54, 12, button(map.south)),
       c('west', map.face[2], 'r', 114, 40, 6, 60, 0, button(map.west)),
-      c('rs', 'Right stick', 'r', 103, 68, 11, 80, 17, stick(map.rx, map.ry, map.rs)),
+      c('rs', 'Right stick', 'r', 103, 67, 11, 80, 17, stick(map.rx, map.ry, map.rs)),
     ];
   return [
     ...shoulders,
@@ -837,7 +887,7 @@ function controlsFor(kind: 'xbox' | 'playstation'): Control[] {
 const CALLOUT_W = 150;
 const CALLOUT_GAP = 14;
 /** Least room between two label rows (px): a name and a value line. */
-const CALLOUT_ROW = 25;
+const CALLOUT_ROW = 30;
 
 /** A callout's text box, for double-click renaming. */
 interface CalloutHit {
@@ -892,11 +942,17 @@ function drawCallouts(
   names: Record<string, string>,
   hits: CalloutHit[],
   profileId: string,
+  only: Set<string> | null,
 ) {
   const { P, s } = frame;
   const [padL] = P(FRAME_L, 0);
   const [padR] = P(FRAME_L + FRAME_W, 0);
-  const controls = controlsFor(kind);
+  // with `only`, the controls the log uses, the ones named in the profile and whatever is in use now
+  const controls = controlsFor(kind).filter((c) => {
+    if (!only || only.has(c.id) || names[c.id]) return true;
+    const r = c.read(st);
+    return r.pressed || !!r.used;
+  });
   for (const side of ['l', 'r'] as const) {
     const list = controls.filter((c) => c.side === side).sort((a, b) => a.row - b.row);
     const ys = spreadRows(
@@ -922,7 +978,7 @@ function drawCallouts(
       const len = Math.hypot(dx, dy);
       const stop = c.r * s + 1;
       const [tx, ty] = len > stop ? [ax + (dx / len) * stop, ay + (dy / len) * stop] : [ex, y];
-      ctx.strokeStyle = active ? color : withAlpha(pal.fg2, 0.6);
+      ctx.strokeStyle = active ? color : withAlpha(pal.fg2, 0.45);
       ctx.lineWidth = active ? 1.6 : 1;
       ctx.lineJoin = 'round';
       ctx.beginPath();
