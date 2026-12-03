@@ -28,7 +28,7 @@ import type { FieldInfo } from '@core/log';
 import { formatTime } from '@core/alignment';
 import { T } from '../lib/theme';
 import { withAlpha } from '../lib/colors';
-import { drawCursor, drawTimeAxis, fitText } from '../lib/draw';
+import { drawCursor, drawTimeAxis, fitText, fillTextMid } from '../lib/draw';
 import { Toolbar, ToolSelect, ToolInput } from '../components/Toolbar';
 import { FieldSlot, KeyText } from '../components/FieldSlot';
 import type { FieldSpec } from '../lib/fields';
@@ -342,7 +342,7 @@ function drawCommands(dc: DrawContext, id: string, hoverStore: Store<Hover>) {
       ctx.fillRect(x, y - 4, 8, 8);
       x += 13;
       ctx.fillStyle = rows ? pal.fg : pal.fg2;
-      ctx.fillText(label, x, y);
+      fillTextMid(ctx, label, x, y);
       x += ctx.measureText(label).width + 18;
       if (x > width - 40) break;
     }
@@ -428,13 +428,13 @@ function drawCommands(dc: DrawContext, id: string, hoverStore: Store<Hover>) {
     ctx.font = '10px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'right';
     ctx.fillStyle = on ? pal.strong : pal.fg2;
-    ctx.fillText(stat, LABEL_W - 10, y + lay.rowH / 2);
+    fillTextMid(ctx, stat, LABEL_W - 10, y + lay.rowH / 2);
     const statW = ctx.measureText(stat).width;
     // the same size either way, so names never shift as commands start and stop
     ctx.font = on ? '600 11px "Inter Variable", sans-serif' : '11px "Inter Variable", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillStyle = on ? pal.strong : pal.fg;
-    ctx.fillText(fitText(ctx, name, LABEL_W - 28 - statW), 12, y + lay.rowH / 2);
+    fillTextMid(ctx, fitText(ctx, name, LABEL_W - 28 - statW), 12, y + lay.rowH / 2);
     // a thin line between rows
     ctx.fillStyle = pal.grid;
     ctx.fillRect(0, y + lay.rowH - 1, width, 1);

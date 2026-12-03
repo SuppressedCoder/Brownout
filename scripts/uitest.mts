@@ -2476,6 +2476,23 @@ async function main() {
   const clipTypes = await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)).catch((e) => [`error: ${e}`]);
   check('the clipboard holds a PNG', clipTypes.includes('image/png'), clipTypes.join(','));
 
+  {
+    // canvas text beside a swatch or inside a box is centered on its capitals, in every font the canvases use
+    const offsets = await state<number[]>(
+      page,
+      `(() => ['10px "Inter Variable", sans-serif', '11px "Inter Variable", sans-serif', '600 11px "Inter Variable", sans-serif', '10px ui-monospace, monospace'].map((font) => {
+        const c = document.createElement('canvas'); c.width = 40; c.height = 40; const g = c.getContext('2d');
+        g.font = font; g.fillStyle = '#fff'; s.fillTextMid(g, 'H', 4, 20);
+        const d = g.getImageData(0, 0, 40, 40).data; let top = -1, bot = -1;
+        for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (d[(y * 40 + x) * 4 + 3] > 128) { if (top < 0) top = y; bot = y; }
+        return (top + bot + 1) / 2 - 20; }))()`,
+    );
+    check(
+      'canvas labels sit centered on their swatches (capitals centered within a pixel)',
+      offsets.every((o) => Math.abs(o) <= 1),
+      JSON.stringify(offsets),
+    );
+  }
   console.log('Settings');
   await page.locator('[data-testid=settings-btn]').click();
   await page.waitForSelector('.modal.settings');

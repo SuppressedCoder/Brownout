@@ -53,7 +53,8 @@ const RowList = memo(function RowList({ rows }: { rows: Row[] }) {
               <Icon name="warning" size={12} />
             ) : null}
           </span>
-          <span className="text">{r.text}</span>
+          {/* leading blank lines or spaces would push the message below its time (a long stack-trace word wraps whole) */}
+          <span className="text">{r.text.replace(/^\s+/, '')}</span>
         </div>
       ))}
     </>

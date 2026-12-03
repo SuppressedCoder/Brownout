@@ -44,6 +44,7 @@ npm run dev       # run the app
 20. **A menu item that opens a dialog closes its menu first** (`onClick={() => (close(), open())}`), or the menu stays open behind the dialog.
 21. **Reusing AdvantageScope code** (BSD-3, Littleton Robotics) is allowed: copy into `src/core/vendor/advantagescope/` with its license header and add the notice to `THIRD_PARTY_NOTICES.md`.
 22. **A view the user can move never moves by itself.** If a canvas can be zoomed or panned (the 2D field, the robot editor's preview), it does not auto-fit, recenter or clamp to its content: the user zooms with the wheel and drags with the left button, also past the edges, and gets back with **Fit** or a double-click. Auto-fitting something the user is dragging feeds back on itself (the part runs from the pointer). Fit once when it first appears, and only again when asked.
+23. **Centered means centered.** Canvas text beside a swatch, dot or icon, or inside a box or pill, is drawn with `fillTextMid` (`lib/draw.ts`), which centers the capital letters on the shape's center line; `textBaseline = 'middle'` sits Inter a pixel high and `'top'` drops it below its swatch. Don't hand-tune `+ 0.5` offsets. In CSS, a marker beside wrapping text (a log bar, a dot) either spans the whole entry or aligns with the first line, never the middle of a multi-line block.
 
 ## Adding things
 

@@ -26,7 +26,7 @@ import { suggestSubsystems } from '@core/analyzers/subsystems';
 import { visibleIndexRange } from '@core/decimate';
 import { formatTime } from '@core/alignment';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
-import { drawCursor, drawTimeAxis, niceStep, formatTick } from '../lib/draw';
+import { drawCursor, drawTimeAxis, niceStep, formatTick, fillTextMid } from '../lib/draw';
 import { T } from '../lib/theme';
 import { withAlpha } from '../lib/colors';
 import { client } from '../worker/client';
@@ -319,7 +319,7 @@ function draw(dc: DrawContext) {
       ctx.fillStyle = log.color;
       ctx.fillRect(x0 + 8, top + 7, 8, 8);
       ctx.fillStyle = pal.fg;
-      ctx.fillText(label, x0 + 20, top + 5);
+      fillTextMid(ctx, label, x0 + 20, top + 11);
     }
     // hover readout for the lane under the pointer (or the first lane)
     if (hoverPx >= 0 && !dc.potato && (pointer ? pointer.y >= top && pointer.y <= bottom : li === 0)) {

@@ -34,6 +34,7 @@ import { fieldIndex, shortKey } from '../lib/fields';
 import { Toolbar, ToolButton, ToolSelect, ToolSpacer } from '../components/Toolbar';
 import { PanelFieldStrip, openPanelSheet } from '../components/FieldStrip';
 import { Toggle } from '../components/Settings';
+import { fillTextMid } from '../lib/draw';
 
 const MAX_ZOOM = 40;
 /** Zoomed out to a fifth of the fitted size at most: past the field is fine, Fit brings it back. */
@@ -562,7 +563,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
         ctx.fillStyle = pal.fg;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
-        ctx.fillText(label, tx + 7, ty);
+        fillTextMid(ctx, label, tx + 7, ty);
       }
     }
   }
@@ -738,7 +739,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
             ctx.fillStyle = cam.color;
             ctx.textBaseline = 'middle';
             ctx.textAlign = 'left';
-            ctx.fillText(label, tx + 10, ty);
+            fillTextMid(ctx, label, tx + 10, ty);
           }
         }
         if (origin && cam.mount && robot) {
@@ -799,7 +800,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
       ctx.fillStyle = r.color;
       ctx.fillRect(17, y - 4, 8, 8);
       ctx.fillStyle = pal.fg;
-      ctx.fillText(r.text, 30, y);
+      fillTextMid(ctx, r.text, 30, y);
     });
   }
 
@@ -816,7 +817,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
       ctx.fillStyle = logs[i].color;
       ctx.fillRect(12, 11 + i * 15, 10, 10);
       ctx.fillStyle = pal.fg;
-      ctx.fillText(r, 26, 9 + i * 15);
+      fillTextMid(ctx, r, 26, 16 + i * 15);
     });
   }
   ctx.fillStyle = pal.fg2;

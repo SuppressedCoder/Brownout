@@ -41,7 +41,7 @@ import { settingsStore } from '../state/settings';
 import { uiStore } from '../state/ui';
 import { useStore } from '../state/store';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
-import { drawModeBands, drawTimeAxis, drawCursor, hatch } from '../lib/draw';
+import { drawModeBands, drawTimeAxis, drawCursor, hatch, fillTextMid } from '../lib/draw';
 import { EVENT_GLYPHS, MODE_LABEL, withAlpha, stringColor, inkOn } from '../lib/colors';
 import { T, modeSolid, toneColor, eventColor } from '../lib/theme';
 import { client } from '../worker/client';
@@ -777,25 +777,17 @@ function drawEventReadout(
     x += 16;
     ctx.font = '10px ui-monospace, monospace';
     ctx.fillStyle = pal.fg2;
-    ctx.fillText(l.time, x, cy);
+    fillTextMid(ctx, l.time, x, cy);
     x += timeW + 8;
     ctx.font = '11px "Inter Variable", sans-serif';
     ctx.fillStyle = pal.strong;
-    ctx.fillText(l.text, x, cy);
+    fillTextMid(ctx, l.text, x, cy);
   });
   if (more) {
     ctx.fillStyle = pal.fg2;
-    ctx.fillText(`${more} more`, left + 8 + logW + 16 + timeW + 8, top + 4 + lines.length * LINE + LINE / 2);
+    fillTextMid(ctx, `${more} more`, left + 8 + logW + 16 + timeW + 8, top + 4 + lines.length * LINE + LINE / 2);
   }
   ctx.restore();
-}
-
-/** Text whose capital letters are centered on y (textBaseline 'middle' centers the font's box, which sits the letters a pixel high). */
-function centeredText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number): void {
-  const capH = ctx.measureText('H').actualBoundingBoxAscent;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillText(text, x, Math.round(y + capH / 2));
-  ctx.textBaseline = 'middle';
 }
 
 function pill(
@@ -821,7 +813,7 @@ function pill(
   ctx.fillStyle = pal.strong;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, left + 4, y + h / 2);
+  fillTextMid(ctx, text, left + 4, y + h / 2);
   return [left, left + w];
 }
 
@@ -888,7 +880,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
   const ovLabel = canTrim ? (trimmedToMatch() ? 'Match' : 'Whole log') : 'Overview';
   const labelHot = canTrim && ui.ovHover === 'label';
   ctx.fillStyle = labelHot ? pal.strong : pal.fg2;
-  ctx.fillText(ovLabel, x0 - 6, OVERVIEW_H / 2);
+  fillTextMid(ctx, ovLabel, x0 - 6, OVERVIEW_H / 2);
   if (canTrim) {
     // a dotted underline marks it as clickable
     const w = ctx.measureText(ovLabel).width;
@@ -968,7 +960,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     // themselves rather than the font's box, and the log's color bar spans exactly the lane's band
     const bandTop = row.y + 1;
     const bandBot = row.kind === 'mode' ? row.y + row.h - 2 : row.y + row.h - 1;
-    centeredText(ctx, row.label.slice(0, 18), x0 - (row.log ? 9 : 6), (bandTop + bandBot) / 2);
+    fillTextMid(ctx, row.label.slice(0, 18), x0 - (row.log ? 9 : 6), (bandTop + bandBot) / 2);
     if (row.log && row.kind === 'mode') ctx.fillRect(x0 - 5, bandTop, 3, bandBot - bandTop);
     ctx.save();
     ctx.beginPath();
@@ -990,13 +982,13 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
           const tw = ctx.measureText(text).width;
           if (b - a < tw + 10) continue;
           ctx.fillStyle = inkOn(modeSolid(m), 0.88);
-          centeredText(ctx, text, a + 5, row.y + 1 + (row.h - 3) / 2);
+          fillTextMid(ctx, text, a + 5, row.y + 1 + (row.h - 3) / 2);
         }
         if (l.manualOffset !== 0) {
           ctx.fillStyle = pal.fg;
           ctx.font = '9px "Inter Variable", sans-serif';
           ctx.textAlign = 'right';
-          ctx.fillText(`nudge ${l.manualOffset >= 0 ? '+' : ''}${l.manualOffset.toFixed(2)} s`, x1 - 3, row.y + row.h / 2);
+          fillTextMid(ctx, `nudge ${l.manualOffset >= 0 ? '+' : ''}${l.manualOffset.toFixed(2)} s`, x1 - 3, row.y + row.h / 2);
         }
         break;
       }
@@ -1017,7 +1009,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
             ctx.fillStyle = pal.bg;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(n, g.x + 5 + w / 2, row.y + 6);
+            fillTextMid(ctx, n, g.x + 5 + w / 2, row.y + 5.5);
           }
           // which logs: a short bar of each log's color under the badge
           const ls = [...new Set(g.items.map((x) => x.log))];
@@ -1058,7 +1050,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
           ctx.fillStyle = pal.fg;
           ctx.font = '9px "Inter Variable", sans-serif';
           ctx.textAlign = 'left';
-          ctx.fillText(b.text.slice(0, 30), x + 6, row.y + row.h / 2);
+          fillTextMid(ctx, b.text.slice(0, 30), x + 6, row.y + row.h / 2);
         }
         break;
       }
@@ -1091,7 +1083,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
                 ctx.fillRect(a, yy + 1, Math.max(1, b - a), LANE_H - 3);
                 if (b - a > 20) {
                   ctx.fillStyle = '#111';
-                  ctx.fillText(sv.slice(0, Math.floor((b - a) / 5.5)), a + 2, yy + LANE_H / 2);
+                  fillTextMid(ctx, sv.slice(0, Math.floor((b - a) / 5.5)), a + 2, yy + LANE_H / 2 - 0.5);
                 }
               }
             }
@@ -1119,7 +1111,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
               ctx.fillStyle = pal.legendBg;
               ctx.fillRect(x1 - tw - 6, yy + 1, tw + 6, LANE_H - 3);
               ctx.fillStyle = pal.strong;
-              ctx.fillText(text, x1 - 3, yy + LANE_H / 2);
+              fillTextMid(ctx, text, x1 - 3, yy + LANE_H / 2 - 0.5);
             }
           }
         });
@@ -1226,7 +1218,7 @@ function drawTimeline(dc: DrawContext, layoutRef: React.MutableRefObject<Layout>
     ctx.fillRect(lx, height - AXIS_H + 3, 10, 10);
     if (m === 'auto') hatch(ctx, lx, height - AXIS_H + 3, 10, 10, inkOn(modeSolid('auto'), 0.3), 4);
     ctx.fillStyle = pal.fg2;
-    ctx.fillText(MODE_LABEL[m], lx + 13, height - AXIS_H + 8);
+    fillTextMid(ctx, MODE_LABEL[m], lx + 13, height - AXIS_H + 8);
     lx += w;
   }
 }

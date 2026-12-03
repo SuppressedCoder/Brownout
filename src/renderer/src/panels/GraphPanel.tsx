@@ -29,7 +29,7 @@ import { askText, toast, openSettings } from '../state/ui';
 import { useStore } from '../state/store';
 import { client } from '../worker/client';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
-import { drawTimeAxis, drawModeBands, drawCursor, niceStep, formatTick } from '../lib/draw';
+import { drawTimeAxis, drawModeBands, drawCursor, niceStep, formatTick, fillTextMid } from '../lib/draw';
 import { FIELD_DASHES, withAlpha, stringColor } from '../lib/colors';
 import { T } from '../lib/theme';
 import { decimateMinMax, visibleIndexRange, type Decimated } from '@core/decimate';
@@ -826,7 +826,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
             ctx.fillRect(a, laneY, Math.max(1, b - a), LANE_H - 2);
             if (b - a > 24) {
               ctx.fillStyle = '#111';
-              ctx.fillText(sv.slice(0, Math.floor((b - a) / 6)), Math.max(a, x0) + 3, laneY + LANE_H / 2 - 1);
+              fillTextMid(ctx, sv.slice(0, Math.floor((b - a) / 6)), Math.max(a, x0) + 3, laneY + LANE_H / 2 - 1);
             }
           }
         }
@@ -842,7 +842,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
       ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(shortKey(s.key, 1).slice(0, 9), x0 - 4, laneY + LANE_H / 2 - 1);
+      fillTextMid(ctx, shortKey(s.key, 1).slice(0, 9), x0 - 4, laneY + LANE_H / 2 - 1);
       laneY += LANE_H;
     }
   }
@@ -889,10 +889,10 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
       ctx.setLineDash([]);
       ctx.fillStyle = pal.fg2;
       const maxW = right - reserve - lx - 22;
-      ctx.fillText(l.label, lx + 22, sy, Math.max(20, maxW));
+      fillTextMid(ctx, l.label, lx + 22, sy, Math.max(20, maxW));
       if (l.value) {
         ctx.fillStyle = pal.strong;
-        ctx.fillText(l.value, lx + 22 + ctx.measureText(`${l.label}  `).width, sy);
+        fillTextMid(ctx, l.value, lx + 22 + ctx.measureText(`${l.label}  `).width, sy);
       }
       lx += w;
       shown++;
@@ -900,7 +900,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
     if (shown < legend.length) {
       ctx.fillStyle = pal.accent;
       ctx.textAlign = 'right';
-      ctx.fillText(`+${legend.length - shown} more`, right, sy);
+      fillTextMid(ctx, `+${legend.length - shown} more`, right, sy);
       ctx.textAlign = 'left';
     }
     // Full list, opened by clicking the strip
@@ -932,11 +932,11 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = pal.fg;
-        ctx.fillText(l.label, bx + 32, y);
+        fillTextMid(ctx, l.label, bx + 32, y);
         if (l.value) {
           ctx.textAlign = 'right';
           ctx.fillStyle = pal.strong;
-          ctx.fillText(l.value, bx + w - 6, y);
+          fillTextMid(ctx, l.value, bx + w - 6, y);
           ctx.textAlign = 'left';
         }
       });

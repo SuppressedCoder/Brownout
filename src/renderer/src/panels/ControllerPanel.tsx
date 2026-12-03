@@ -20,6 +20,7 @@ import { withAlpha, inkOn } from '../lib/colors';
 import { Toolbar, ToolSelect, ToolGroup } from '../components/Toolbar';
 import { GuideLink } from '../components/Guide';
 import { askText } from '../state/ui';
+import { fillTextMid } from '../lib/draw';
 
 const keyCache = new WeakMap<FieldInfo[], Map<number, ControllerKeys | null>>();
 function keysFor(log: LogEntry, index: number): ControllerKeys | null {
@@ -483,7 +484,7 @@ function drawPad(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = fill;
-    ctx.fillText(text, ...P(u, v));
+    fillTextMid(ctx, text, ...P(u, v));
   };
   ctx.lineJoin = 'round';
 
@@ -695,7 +696,7 @@ function drawPad(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = pressed ? litInk : xboxLetterColor(letter);
-      ctx.fillText(letter, cx, cy + 0.5);
+      fillTextMid(ctx, letter, cx, cy);
       return;
     }
     ctx.strokeStyle = pressed ? litInk : pal.fg;
@@ -996,11 +997,11 @@ function drawCallouts(
       ctx.font = `${custom || hot ? 600 : 500} 11px "Inter Variable", sans-serif`;
       let tw = Math.min(CALLOUT_W - 8, ctx.measureText(title).width);
       ctx.fillStyle = hot ? color : custom ? pal.strong : pal.fg;
-      ctx.fillText(title, textX, detail ? y - 6 : y, CALLOUT_W - 8);
+      fillTextMid(ctx, title, textX, detail ? y - 6 : y, CALLOUT_W - 8);
       if (detail) {
         ctx.font = '10px "Inter Variable", sans-serif';
         ctx.fillStyle = active ? color : pal.fg2;
-        ctx.fillText(detail, textX, y + 7, CALLOUT_W - 8);
+        fillTextMid(ctx, detail, textX, y + 7, CALLOUT_W - 8);
         tw = Math.max(tw, Math.min(CALLOUT_W - 8, ctx.measureText(detail).width));
       }
       hits.push({ x: (side === 'l' ? textX - tw : textX) - 3, y: y - CALLOUT_ROW / 2, w: tw + 6, h: CALLOUT_ROW, id: c.id, name: c.name, profileId });
@@ -1017,7 +1018,7 @@ function drawList(ctx: CanvasRenderingContext2D, pal: Palette, st: PadState, col
     const cy = y + i * rowH + rowH / 2;
     ctx.fillStyle = pal.fg2;
     ctx.textAlign = 'left';
-    ctx.fillText(`axis ${i}`, x, cy);
+    fillTextMid(ctx, `axis ${i}`, x, cy);
     const bx = x + 48;
     const bw = w - 48 - 44;
     ctx.fillStyle = pal.bg3;
@@ -1029,7 +1030,7 @@ function drawList(ctx: CanvasRenderingContext2D, pal: Palette, st: PadState, col
     ctx.fillRect(bx + bw / 2, cy - 5, 1, 10);
     ctx.fillStyle = pal.fg;
     ctx.textAlign = 'right';
-    ctx.fillText(a.toFixed(2), x + w, cy);
+    fillTextMid(ctx, a.toFixed(2), x + w, cy);
   });
   const top = y + st.axes.length * rowH + 8;
   const count = Math.max(st.buttons.length ? Math.min(st.buttons.length, 32) : 0, 0);
@@ -1043,7 +1044,7 @@ function drawList(ctx: CanvasRenderingContext2D, pal: Palette, st: PadState, col
     ctx.fillRect(bx, by, size, size);
     ctx.fillStyle = st.buttons[i] ? pal.bg : pal.fg2;
     ctx.textAlign = 'center';
-    ctx.fillText(String(i + 1), bx + size / 2, by + size / 2 + 0.5);
+    fillTextMid(ctx, String(i + 1), bx + size / 2, by + size / 2);
   }
   const povY = top + Math.ceil(count / perRow) * (size + 3) + 8;
   if (povY < y + h) {

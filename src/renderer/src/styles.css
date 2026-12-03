@@ -1037,6 +1037,12 @@ h4 {
   white-space: pre-wrap;
   word-break: break-word;
 }
+.console-row .log-bar {
+  /* the whole entry, however many lines it wraps to */
+  align-self: stretch;
+  height: auto;
+  min-height: 12px;
+}
 .console-row.sev-error .text {
   color: var(--err-text);
 }

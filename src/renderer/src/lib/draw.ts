@@ -4,6 +4,29 @@ import type { LogEntry } from '../state/session';
 import { T, modeSolid, modeFill } from './theme';
 import { withAlpha, inkOn } from './colors';
 
+/** Cap height (px) of each canvas font, measured once. */
+const capHeights = new Map<string, number>();
+
+/**
+ * fillText with the capital letters centered on y, so text lines up with a swatch, dot, icon or box
+ * centered on the same y. (textBaseline 'middle' centers the font's em box instead, which sits Inter's
+ * letters about a pixel high; 'top' puts them lower than the box they label.) Leaves textBaseline as it was.
+ */
+export function fillTextMid(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth?: number): void {
+  const font = ctx.font;
+  const before = ctx.textBaseline;
+  ctx.textBaseline = 'alphabetic';
+  let cap = capHeights.get(font);
+  if (cap === undefined) {
+    cap = ctx.measureText('H').actualBoundingBoxAscent || 0;
+    if (cap > 0) capHeights.set(font, cap);
+  }
+  const by = Math.round((y + cap / 2) * 2) / 2;
+  if (maxWidth === undefined) ctx.fillText(text, x, by);
+  else ctx.fillText(text, x, by, maxWidth);
+  ctx.textBaseline = before;
+}
+
 export function niceStep(span: number, target: number): number {
   const raw = span / Math.max(1, target);
   const p = Math.pow(10, Math.floor(Math.log10(raw)));
