@@ -305,7 +305,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **the field picture:** the real 2024 to 2026 fields, or your own from a WPILib or PathWeaver field JSON (Display, Field); the season is picked in the toolbar or in Display;
   - **robots:** one per log, sized from the robot profile, bumpers in the alliance color, with a trail (the trail menu sets how long). The robot's parts from the robot editor turn with their logged angles;
   - **+ Field** under its tab adds other positions (a vision estimate, a setpoint), drawn as labeled ghosts;
-  - **zoom and pan:** the wheel zooms (also out past the field), a drag pans (also off the field), double-click or **Fit** shows the whole field again. The view never zooms or recenters by itself;
+  - **zoom and pan:** the wheel zooms (also out past the field), a drag pans (also off the field), double-click or **Fit** shows the whole field again, centered, with the walls and driver stations of the field picture. The view never zooms or recenters by itself;
   - **Display** opens all of the field's options in one click, in a full view like the video sync: the field large on the left, the options on the right (the field updates as you change them; Done or Esc closes it). Grouped:
     - **Field:** the season, the field picture and its brightness, the tag map (welded or AndyMark), load or remove your own field picture;
     - **Robot:** robot names; **robot parts** (hide them all, or each part by name); how long the trail is; **Edit the robot**;
@@ -538,7 +538,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - a number (an angle): **turns a part of the robot** (one of the parts, or a new bar at the center); radians, degrees or rotations are guessed from the name;
   - swerve module states (measured or setpoints) and chassis speeds.
     The answer goes into the profile, so every log from this robot follows, and the field shows it at once. The first camera you drop keeps the cameras Brownout found by name.
-- **The field here is bare:** no field strip and no toolbar, because its fields are the lines on the right and its display options belong to the field panels. Wheel zooms, drag pans and a double-click fits it again.
+- **The field here is bare:** no field strip and no toolbar, because its fields are the lines on the right and its display options belong to the field panels. Wheel zooms and drag pans; **Fit** in its top right corner (or a double-click) shows the whole field again, centered.
 - **Field** (tab): everything the field shows, one line each: a label on the left and the field's own name on the right. Hover a line for the full name and the types it takes. It starts with a summary ("6 of 7 set, 2 cameras. Not set: Chassis speeds."), then groups:
   - **Robot:** position, chassis speeds; **Path:** active path, target pose; **Swerve:** measured, setpoint;
   - **Vision:** the combined estimate, then one folded line per camera showing which of its fields it logs (Estimate, IDs, Positions); click a camera to open its three fields. **Add a camera** takes any camera field and makes a new camera;

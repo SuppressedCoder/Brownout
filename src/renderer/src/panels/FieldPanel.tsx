@@ -462,6 +462,29 @@ function nearestTrailTime(fx: number, fy: number): number | null {
 // ---------------------------------------------------------------------------
 // Drawing
 
+/**
+ * What Fit shows, in field meters: the carpet (0..L by 0..W) plus the picture's margins round it once
+ * the picture has loaded. The picture's playable-area corners land on the carpet's corners.
+ */
+function pictureExtent(
+  pic: { topLeft: [number, number]; bottomRight: [number, number] } | undefined,
+  img: HTMLImageElement | null,
+  L: number,
+  W: number,
+): { x0: number; x1: number; y0: number; y1: number } {
+  if (!pic || !img || !img.naturalWidth) return { x0: 0, x1: L, y0: 0, y1: W };
+  const mx = L / (pic.bottomRight[0] - pic.topLeft[0]);
+  const my = W / (pic.bottomRight[1] - pic.topLeft[1]);
+  const left = -pic.topLeft[0] * mx;
+  const top = W + pic.topLeft[1] * my;
+  return {
+    x0: Math.min(0, left),
+    x1: Math.max(L, left + img.naturalWidth * mx),
+    y0: Math.min(0, top - img.naturalHeight * my),
+    y1: Math.max(W, top),
+  };
+}
+
 function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<View | null>) {
   const { ctx, width, height, potato } = dc;
   const pal = T();
@@ -473,13 +496,17 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
   const L = season.length;
   const W = season.width;
   const pad = 14;
-  const fit = Math.max(1e-6, Math.min((width - pad * 2) / L, (height - pad * 2) / W));
+  const pic = settings.showImage !== false ? fieldPicture(season.id) : undefined;
+  const img = pic ? pictureImage(pic.url) : null;
+  // Fit shows the whole picture (walls and driver stations round the carpet), centered, or the
+  // carpet alone when there is no picture
+  const ext = pictureExtent(pic, img, L, W);
+  const fit = Math.max(1e-6, Math.min((width - pad * 2) / (ext.x1 - ext.x0), (height - pad * 2) / (ext.y1 - ext.y0)));
   const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, settings.zoom ?? 1));
   const scale = fit * zoom;
   const sign: 1 | -1 = settings.rotate ? -1 : 1;
-  // Keep at least part of the field in view
   // the view goes wherever it is dragged, also off the field: Fit (or double-click) brings it back
-  const center: [number, number] = settings.center ?? [L / 2, W / 2];
+  const center: [number, number] = settings.center ?? [(ext.x0 + ext.x1) / 2, (ext.y0 + ext.y1) / 2];
   const cx = width / 2;
   const cy = height / 2;
   viewRef.current = { cx, cy, scale, center, sign, fit };
@@ -494,8 +521,6 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
   const blueLeft = sign === 1; // blue wall is at x = 0
   ctx.fillStyle = pal.fieldBg;
   ctx.fillRect(fx0, fy0, fw, fh);
-  const pic = settings.showImage !== false ? fieldPicture(season.id) : undefined;
-  const img = pic ? pictureImage(pic.url) : null;
   if (pic && img) {
     // The picture's playable-area corners map onto the field rectangle; its margins spill outside.
     const k = fw / (pic.bottomRight[0] - pic.topLeft[0]);

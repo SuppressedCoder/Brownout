@@ -4217,8 +4217,16 @@ input[type='range'] {
   bottom: -3px;
 }
 /* Robot setup's field is only a place to drop fields and see the result: the fields are listed on
-   the right, and its display options belong to the field panels, so it has no strip or toolbar
-   (double-click still fits it) */
+   the right, and its display options belong to the field panels, so it has no strip or toolbar.
+   Its Fit button floats in the top right corner instead (double-click fits it too). */
+.rs-fit {
+  /* left of the panel's own corner button (copy as image) */
+  position: absolute;
+  top: 10px;
+  right: 44px;
+  z-index: 2;
+  background: var(--bg2);
+}
 .rs-field .field-strip,
 .rs-field .field-panel > .toolbar {
   display: none;

@@ -110,6 +110,7 @@ export function RobotSetup() {
         data-testid="setup-field"
       >
         {ready && logs.length > 0 && <StandalonePanel id={FIELD} />}
+        {ready && logs.length > 0 && <FieldFit />}
         {logs.length === 0 && <div className="view-empty">Open a log from this robot, then drag its fields onto the field.</div>}
       </div>
       <div className="rs-side">
@@ -505,5 +506,23 @@ function OnTheField({ profile }: { profile: RobotProfile }) {
       </section>
       <p className="setup-hint">Drag a field onto the field, or onto a row here. Rows that can take it light up; hover a row for its full name.</p>
     </div>
+  );
+}
+
+/** The setup field has no toolbar, so its Fit button floats in its corner: greyed out while the whole field shows. */
+function FieldFit() {
+  const field = useStore(panelStore, (s) => s.panels[FIELD] as FieldSettings | undefined);
+  const zoomed = !!field && ((field.zoom ?? 1) !== 1 || !!field.center);
+  return (
+    <button
+      type="button"
+      className="tool-btn rs-fit"
+      disabled={!zoomed}
+      onClick={() => updatePanel<FieldSettings>(FIELD, { zoom: 1, center: undefined })}
+      title={zoomed ? 'Show the whole field again, centered (double-click the field does the same)' : 'The whole field is showing. Wheel zooms, drag pans.'}
+      data-testid="setup-field-fit"
+    >
+      Fit
+    </button>
   );
 }

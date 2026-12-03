@@ -1340,6 +1340,24 @@ async function main() {
       !(await page.locator('[data-testid=setup-field] [data-testid=field-display]').first().isVisible()) &&
       (await page.locator('[data-testid=setup-field] canvas').count()) > 0,
   );
+  {
+    // ...but it has its own Fit button: greyed out until the field is zoomed or moved, then it centers it again
+    const fit = page.locator('[data-testid=setup-field-fit]');
+    const before = await fit.isDisabled();
+    const box = (await page.locator('[data-testid=setup-field] canvas').first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(200);
+    const after = await fit.isDisabled();
+    await fit.click();
+    await page.waitForTimeout(200);
+    const view = await state<{ zoom?: number; center?: unknown }>(page, `s.panelStore.get().panels['view:setup-field']`);
+    check(
+      'Robot setup: Fit is greyed out at first, lights up once zoomed, and brings the whole field back',
+      before && !after && (view.zoom ?? 1) === 1 && view.center === undefined && (await fit.isDisabled()),
+      JSON.stringify([before, after, view.zoom, view.center]),
+    );
+  }
   // drag the robot's pose onto the field: a menu at the drop point asks what it is
   {
     const search = page.locator('[data-testid=field-search-input]');
