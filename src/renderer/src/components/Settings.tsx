@@ -71,30 +71,49 @@ function VideoFolder() {
     void window.brownout?.getVideoFolder().then(setFolder);
   }, []);
   return (
-    <div className="setting-row plain">
+    <div className="setting-row plain folder-row">
       <span>
         <span className="setting-label">Videos folder</span>
-        <span className="setting-help" data-testid="video-folder">
-          {folder ?? 'Not set.'} When a log opens without a video, Brownout looks next to the log file and in this folder for a video whose name says the match
-          (Q12, qm12, Qual 12, Match 12) and offers it. Nothing opens until you say so.
+        <span className="folder-path" data-testid="video-folder" title={folder ?? undefined}>
+          {folder ?? 'Not set'}
+        </span>
+        <span className="setting-help">
+          When a log opens without a video, Brownout looks next to the log file and in this folder for a video whose name says the match (Q12, qm12, Qual 12,
+          Match 12) and offers it. Nothing opens until you say so.
         </span>
       </span>
-      <button className="btn" data-testid="video-folder-pick" onClick={() => void window.brownout?.pickVideoFolder().then((p) => p && setFolder(p))}>
-        Choose…
-      </button>
-      {folder && (
-        <button className="btn" onClick={() => void window.brownout?.clearVideoFolder().then(() => setFolder(null))}>
-          Clear
+      <span className="folder-btns">
+        <button className="btn" data-testid="video-folder-pick" onClick={() => void window.brownout?.pickVideoFolder().then((p) => p && setFolder(p))}>
+          Choose…
         </button>
-      )}
+        {folder && (
+          <button className="btn" onClick={() => void window.brownout?.clearVideoFolder().then(() => setFolder(null))}>
+            Clear
+          </button>
+        )}
+      </span>
     </div>
   );
 }
 
-function Toggle({ checked, onChange, label, help }: { checked: boolean; onChange: (v: boolean) => void; label: string; help?: string }) {
+export function Toggle({
+  checked,
+  onChange,
+  label,
+  help,
+  disabled,
+  testId,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  help?: string;
+  disabled?: boolean;
+  testId?: string;
+}) {
   return (
-    <label className="setting-row">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <label className={`setting-row${disabled ? ' disabled' : ''}`} data-testid={testId}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span>
         <span className="setting-label">{label}</span>
         {help && <span className="setting-help">{help}</span>}

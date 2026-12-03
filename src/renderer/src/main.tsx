@@ -2,6 +2,7 @@ import { gridStore } from './lib/panelLinks';
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import 'dockview-react/dist/styles/dockview.css';
+import '@fontsource-variable/inter';
 import './styles.css';
 import { App } from './App';
 import { timeStore, timeBounds } from './state/time';
@@ -13,6 +14,10 @@ import { uiStore } from './state/ui';
 import { profileStore } from './state/profiles';
 import { videoStore } from './state/videos';
 import { seekStats, chaseSeek } from './lib/videoSeek';
+import { powerGraphStore } from './panels/PowerGraph';
+import { timelineEvents } from './components/Timeline';
+import { controllerCallouts } from './panels/ControllerPanel';
+import { fillTextMid } from './lib/draw';
 
 // Handle for the UI test script and for poking at state from DevTools.
 (window as unknown as { __brownout: unknown }).__brownout = {
@@ -31,6 +36,13 @@ import { seekStats, chaseSeek } from './lib/videoSeek';
   /** Video seeks asked for and actually issued (lib/videoSeek.ts). */
   seekStats,
   chaseSeek,
+  /** Which subsystem the Power graph splits into its motors. */
+  powerGraphStore,
+  /** The timeline's events lane as last drawn: badges, what each holds, the open readout. */
+  timelineEvents,
+  /** The callouts a controller panel drew last: control id, name and the label's center. */
+  controllerCallouts,
+  fillTextMid,
 };
 
 createRoot(document.getElementById('root')!).render(

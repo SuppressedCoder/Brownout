@@ -30,6 +30,7 @@ import { ROLE_LABELS, ROLE_GROUPS, roleTypes, type Role } from '@core/roles';
 import { FieldSlot } from './FieldSlot';
 import { Icon } from './Icon';
 import { shortKey } from '../lib/fields';
+import type { ControllerLayout } from '@core/controller';
 
 export async function exportProfile(p: RobotProfile): Promise<void> {
   await saveText(`${p.name.replace(/[^\w.-]+/g, '_')}.brownout-robot.json`, JSON.stringify({ brownoutRobotProfile: 1, profile: p }, null, 1), [
@@ -122,11 +123,11 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
     <div className="setup-profile" data-testid="robot-settings">
       <div className="profile-bar">
         <select
-          className="tool-select"
+          className="profile-pick"
           value={profile.id}
           onChange={(e) => onProfile(e.target.value)}
           data-testid="profile-select"
-          title="The robot profile shown here"
+          title="The robot profile shown here. Profiles are saved on this computer; export one to share it."
         >
           {state.profiles.map((p) => (
             <option key={p.id} value={p.id}>
@@ -134,7 +135,14 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
             </option>
           ))}
         </select>
-        <MenuButton label={<span>Profile</span>} title="New, duplicate, rename, export, import or delete robot profiles" testId="profile-menu">
+        <span className="profile-used">{mine.length ? `Used by ${mine.map((l) => l.name).join(', ')}` : 'No open log uses it'}</span>
+        <MenuButton
+          label={<Icon name="more" />}
+          className="icon-only"
+          align="right"
+          title="Profile: new, duplicate, rename, export to share it, import or delete"
+          testId="profile-menu"
+        >
           {(close) => (
             <>
               <MenuItem icon="plus" label="New profile…" onClick={() => (close(), void create())} testId="profile-new" />
@@ -144,7 +152,7 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
               <MenuItem
                 icon="download"
                 label="Export…"
-                description="The whole profile as one file, pictures included, to share with the team"
+                description="Profiles are saved on this computer. Export one as a file, pictures included, to share it with the team"
                 onClick={() => (close(), void exportProfile(profile))}
                 testId="profile-export"
               />
@@ -159,9 +167,6 @@ export function ProfileBar({ profile, onProfile }: { profile: RobotProfile; onPr
             </>
           )}
         </MenuButton>
-      </div>
-      <div className="setting-help">
-        {mine.length ? `Used by ${mine.map((l) => l.name).join(', ')}.` : 'No open log uses this profile.'} Saved on this computer; export it to share it.
       </div>
       {missing.length > 0 && (
         <div className="keybind-note" data-testid="profile-missing">
@@ -178,99 +183,139 @@ export function RobotSection({ profile }: { profile: RobotProfile }) {
   const size = (key: 'length' | 'width', v: number | null) => {
     if (v !== null && v > 0.01) updateProfile(profile.id, { robot: { ...profile.robot, [key]: v } });
   };
+  const parts = profile.layers.length;
+  const turning = profile.layers.filter((l) => l.link).length;
   return (
-    <div>
-      <h3>Size</h3>
-      <div className="setting-row plain">
-        <span>
-          <span className="setting-label">Length and width with bumpers</span>
-          <span className="setting-help">Used to draw the robot on the 2D field and in the swerve view.</span>
-        </span>
-        <span className="size-inputs" key={profile.id}>
-          <NumberInput
-            memory={`${profile.id}:robot.length`}
-            value={profile.robot.length}
-            onCommit={(v) => size('length', v)}
-            min={0.011}
-            title="Length, front to back (m)"
-            testId="robot-length"
-          />{' '}
-          ×
-          <NumberInput
-            memory={`${profile.id}:robot.width`}
-            value={profile.robot.width}
-            onCommit={(v) => size('width', v)}
-            min={0.011}
-            title="Width, side to side (m)"
-            testId="robot-width"
-          />{' '}
-          m
-        </span>
-      </div>
-
-      <h3>Appearance</h3>
-      <div className="setting-row plain">
-        <span>
-          <span className="setting-label">Parts drawn on the robot</span>
-          <span className="setting-help">
-            {profile.layers.length === 0
-              ? 'The robot is drawn as a plain box.'
-              : `${profile.layers.length} part${profile.layers.length === 1 ? '' : 's'}${profile.layers.some((l) => l.link) ? ', some turning with logged angles' : ''}.`}{' '}
-            Shapes, pictures or SVGs. Drop an angle field on the field to make a part turn with it.
-          </span>
-        </span>
-        <button className="btn" onClick={() => uiStore.set({ robotEditorFor: profile.id })} data-testid="edit-robot">
-          <Icon name="robot" size={13} /> Edit the parts
-        </button>
-      </div>
-
-      <h3>Swerve</h3>
-      <div className="setting-row plain">
-        <span>
-          <span className="setting-label">Module order</span>
-          <span className="setting-help">The order of the modules in the logged swerve arrays.</span>
-        </span>
-        <select
-          className="tool-select"
-          value={profile.swerve.order}
-          onChange={(e) => updateProfile(profile.id, { swerve: { ...profile.swerve, order: e.target.value as SwerveOrder } })}
+    <div data-testid="robot-section">
+      <section className="setup-group">
+        <h4>Size</h4>
+        <div
+          className="setup-line"
+          title="Length (front to back) and width (side to side) with bumpers. Used to draw the robot on the 2D field and in the swerve view."
         >
-          {SWERVE_ORDERS.map(([v, label]) => (
-            <option key={v} value={v}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="setting-row plain">
-        <span>
-          <span className="setting-label">Full-scale speed</span>
-          <span className="setting-help">The speed that draws a full-length arrow. Leave empty to use the fastest speed in each log.</span>
-        </span>
-        <span className="size-inputs">
-          <NumberInput
-            memory={`${profile.id}:swerve.maxSpeed`}
-            value={profile.swerve.maxSpeed ?? null}
-            allowEmpty
-            placeholder="auto"
-            onCommit={(v) => updateProfile(profile.id, { swerve: { ...profile.swerve, maxSpeed: v !== null && v > 0 ? v : null } })}
-          />{' '}
-          m/s
-        </span>
-      </div>
+          <span className="setup-line-label">With bumpers</span>
+          <span className="size-inputs" key={profile.id}>
+            <NumberInput
+              memory={`${profile.id}:robot.length`}
+              value={profile.robot.length}
+              onCommit={(v) => size('length', v)}
+              min={0.011}
+              title="Length, front to back (m)"
+              testId="robot-length"
+            />
+            ×
+            <NumberInput
+              memory={`${profile.id}:robot.width`}
+              value={profile.robot.width}
+              onCommit={(v) => size('width', v)}
+              min={0.011}
+              title="Width, side to side (m)"
+              testId="robot-width"
+            />
+            m
+          </span>
+        </div>
+      </section>
+
+      <section className="setup-group">
+        <h4>Appearance</h4>
+        <div className="setup-line" title="Shapes, pictures or SVGs drawn on the robot. Drop an angle field on the field to make a part turn with it.">
+          <span className="setup-line-label">Parts</span>
+          <span className="setup-line-value">
+            <span className="setup-line-text">
+              {parts === 0 ? 'A plain box' : `${parts} part${parts === 1 ? '' : 's'}${turning ? `, ${turning} turning` : ''}`}
+            </span>
+            <button className="btn small" onClick={() => uiStore.set({ robotEditorFor: profile.id })} data-testid="edit-robot">
+              <Icon name="robot" size={13} /> Edit
+            </button>
+          </span>
+        </div>
+      </section>
+
+      <section className="setup-group">
+        <h4>Swerve</h4>
+        <div className="setup-line" title="The order of the modules in the logged swerve arrays.">
+          <span className="setup-line-label">Module order</span>
+          <select
+            className="tool-select"
+            value={profile.swerve.order}
+            onChange={(e) => updateProfile(profile.id, { swerve: { ...profile.swerve, order: e.target.value as SwerveOrder } })}
+          >
+            {SWERVE_ORDERS.map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="setup-line" title="The speed that draws a full-length arrow. Leave empty to use the fastest speed in each log.">
+          <span className="setup-line-label">Full-scale speed</span>
+          <span className="size-inputs">
+            <NumberInput
+              memory={`${profile.id}:swerve.maxSpeed`}
+              value={profile.swerve.maxSpeed ?? null}
+              allowEmpty
+              placeholder="auto"
+              onCommit={(v) => updateProfile(profile.id, { swerve: { ...profile.swerve, maxSpeed: v !== null && v > 0 ? v : null } })}
+            />
+            m/s
+          </span>
+        </div>
+      </section>
+      <section className="setup-group">
+        <h4>Driver controller</h4>
+        <div
+          className="setup-line"
+          title="Which controller the Controller panel draws. From its name picks Xbox, PlayStation or the plain list from the name the Driver Station reports."
+        >
+          <span className="setup-line-label">Drawing</span>
+          <select
+            className="tool-select"
+            value={profile.controllerLayout}
+            onChange={(e) => updateProfile(profile.id, { controllerLayout: e.target.value as ControllerLayout })}
+            data-testid="controller-layout"
+          >
+            <option value="auto">From its name</option>
+            <option value="xbox">Xbox</option>
+            <option value="playstation">PlayStation</option>
+            <option value="list">Plain list</option>
+          </select>
+        </div>
+        <div
+          className="setup-line"
+          title="What each button, trigger and stick does, shown beside the pad in the Controller panel. Double-click a label there to name it."
+        >
+          <span className="setup-line-label">Button names</span>
+          <span className="setup-line-value">
+            <span className="setup-line-text" data-testid="controller-names">
+              {Object.keys(profile.controllerLabels).length
+                ? `${Object.keys(profile.controllerLabels).length} named`
+                : 'None yet: double-click a label on the Controller panel'}
+            </span>
+            {Object.keys(profile.controllerLabels).length > 0 && (
+              <button className="btn small" onClick={() => updateProfile(profile.id, { controllerLabels: {} })}>
+                Clear
+              </button>
+            )}
+          </span>
+        </div>
+      </section>
+      <p className="setup-hint">Hover a line for what it does. Drop an angle field on the field to make a part of the robot turn with it.</p>
     </div>
   );
 }
 
 /** The field playing a role for this robot: what Brownout finds by name, or the one you picked (with a clear button). */
-export function RoleSlot({ profile, role }: { profile: RobotProfile; role: Role }) {
+export function RoleSlot({ profile, role, label, row }: { profile: RobotProfile; role: Role; label?: string; row?: boolean }) {
   const logs = useStore(sessionStore, (s) => s.logs);
   const mine = logs.filter((l) => l.profileId === profile.id);
   const own = profile.roleOverrides[role];
   const found = mine.map((l) => l.roles[role]).find(Boolean);
   return (
     <FieldSlot
-      label={ROLE_LABELS[role]}
+      label={label ?? ROLE_LABELS[role]}
+      row={row}
+      placeholder={row ? 'Not set' : undefined}
       spec={{ types: roleTypes(role) }}
       value={own ?? found}
       logs={mine}
@@ -305,7 +350,7 @@ export function NamesSection({ profile }: { profile: RobotProfile }) {
             {open && (
               <div className="slot-stack">
                 {g.roles.map((r) => (
-                  <RoleSlot key={r} profile={profile} role={r} />
+                  <RoleSlot key={r} profile={profile} role={r} row />
                 ))}
               </div>
             )}
@@ -324,50 +369,53 @@ export function LogsSection({ profile }: { profile: RobotProfile }) {
   const isMissing = (k: string) => missing.includes(k);
   return (
     <div>
-      <h3>Open logs</h3>
-      {logs.length === 0 && <div className="setting-help">No logs open. New logs use the profile whose field names fit best, or the last one you used.</div>}
-      {logs.map((l) => (
-        <div className="setting-row plain" key={l.id}>
-          <span>
-            <span className="setting-label" style={{ color: l.color }}>
+      <section className="setup-group">
+        <h4>Open logs</h4>
+        {logs.length === 0 && <p className="setup-hint">No logs open. New logs use the profile whose field names fit best, or the last one you used.</p>}
+        {logs.map((l) => (
+          <div className="setup-line" key={l.id} title={l.fullName}>
+            <span className="setup-line-label">
+              <span className="log-mark" style={{ background: l.color }} />
               {l.name}
             </span>
-          </span>
-          <select
-            className="tool-select"
-            value={l.profileId}
-            onChange={(e) => void assignProfile(l.id, e.target.value)}
-            title="Robot profile for this log (remembered for this file)"
-          >
-            {state.profiles.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      ))}
+            <select
+              className="tool-select"
+              value={l.profileId}
+              onChange={(e) => void assignProfile(l.id, e.target.value)}
+              title="Robot profile for this log (remembered for this file)"
+            >
+              {state.profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </section>
 
-      <h3>Favorite fields</h3>
-      {profile.favorites.length === 0 ? (
-        <div className="setting-help">None yet. Star a field in the sidebar to keep it at the top.</div>
-      ) : (
-        <div className="fav-chips">
-          {profile.favorites.map((k) => (
-            <span className={`chip${isMissing(k) ? ' chip-missing' : ''}`} key={k} title={`${k}${isMissing(k) ? '\nNot in the open logs' : ''}`}>
-              {isMissing(k) && <Icon name="warning" size={11} />}
-              {shortKey(k, 3)}
-              <button
-                className="chip-btn"
-                title="Remove from favorites"
-                onClick={() => updateProfile(profile.id, { favorites: profile.favorites.filter((x) => x !== k) })}
-              >
-                <Icon name="close" size={10} />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
+      <section className="setup-group">
+        <h4>Favorite fields</h4>
+        {profile.favorites.length === 0 ? (
+          <p className="setup-hint">None yet. Star a field in the sidebar to keep it at the top.</p>
+        ) : (
+          <div className="fav-chips">
+            {profile.favorites.map((k) => (
+              <span className={`chip${isMissing(k) ? ' chip-missing' : ''}`} key={k} title={`${k}${isMissing(k) ? '\nNot in the open logs' : ''}`}>
+                {isMissing(k) && <Icon name="warning" size={11} />}
+                {shortKey(k, 3)}
+                <button
+                  className="chip-btn"
+                  title="Remove from favorites"
+                  onClick={() => updateProfile(profile.id, { favorites: profile.favorites.filter((x) => x !== k) })}
+                >
+                  <Icon name="close" size={10} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

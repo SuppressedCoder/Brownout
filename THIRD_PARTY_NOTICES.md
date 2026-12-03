@@ -7,6 +7,7 @@ Brownout bundles code from these open-source projects:
 | Electron (with Chromium and Node.js) | MIT; Chromium's licenses ship inside Electron builds |
 | React, React DOM | MIT |
 | dockview, dockview-core, dockview-react | MIT |
+| Inter typeface (Rasmus Andersson), through @fontsource-variable/inter | SIL Open Font License 1.1; the license text is in `node_modules/@fontsource-variable/inter/LICENSE` and at https://openfontlicense.org |
 
 The robot-state key tables in `src/core/robotState.ts` and the WPILOG parsing approach follow the published WPILib specifications and were adapted from the key priority documented in the project's format reference, which in turn was adapted from AdvantageScope (`src/shared/log/RobotState.ts`), BSD-3-Clause, Copyright (c) 2021-2026 Littleton Robotics. No AdvantageScope source files have been copied verbatim. When one is, keep its header and add the full BSD-3-Clause text below.
 

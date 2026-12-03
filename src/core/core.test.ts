@@ -1,4 +1,4 @@
-import { groupByFolder, groupFields, FOLDER_MERGE_MAX, type FolderGroup } from './folders';
+import { groupByFolder, groupFields, splitSharedTail, FOLDER_MERGE_MAX, type FolderGroup } from './folders';
 import { roleTypes, ROLE_GROUPS, ROLE_LABELS } from './roles';
 import { describe, it, expect } from 'vitest';
 import { WpilogWriter } from './wpilog/writer';
@@ -339,6 +339,22 @@ describe('power by subsystem', () => {
     expect(series!.current[UNASSIGNED][50]).toBeCloseTo(5, 6);
   });
 
+  it('splits each subsystem into its motors (each channel and each field)', () => {
+    const { report } = computeSubsystems(makeLog(), input);
+    const drive = report.stats.find((s) => s.id === 'drive')!;
+    expect(drive.motors!.map((m) => m.key).sort()).toEqual(['ch:0', 'ch:1']);
+    const sumWh = drive.motors!.reduce((a, m) => a + m.energyWh, 0);
+    expect(sumWh).toBeCloseTo(drive.energyWh, 6);
+    expect(drive.motors![0].avgCurrent).toBeCloseTo(10, 1);
+    expect(drive.motors![0].channel).toBeDefined();
+    const elev = report.stats.find((s) => s.id === 'elevator')!;
+    expect(elev.motors).toHaveLength(1);
+    expect(elev.motors![0]).toMatchObject({ key: '/Elevator/SupplyCurrentAmps', peakCurrent: 200 });
+    expect(elev.motors![0].share).toBeCloseTo(elev.share, 6);
+    // the motor drawing the most at the brownout
+    expect(report.brownouts[0].motorsAtDip![0]).toEqual({ id: 'elevator', key: '/Elevator/SupplyCurrentAmps', amps: 200 });
+  });
+
   it('names what was drawing at a brownout and at a dip', () => {
     const { report } = computeSubsystems(makeLog(), input);
     expect(report.brownouts).toHaveLength(1);
@@ -479,6 +495,38 @@ describe('groupByFolder', () => {
     expect(show(groupByFolder(k('/D/M1/b', '/X/y', '/D/M0/a'), { sort: false }))).toEqual([
       ['/D/', ['M1/b', 'M0/a']],
       ['/X/', ['y']],
+    ]);
+  });
+});
+
+describe('names that end the same way', () => {
+  it('moves the shared ending behind what tells the names apart', () => {
+    expect(splitSharedTail(['Intake/Floor Motor/Current (Amps)', 'Shooter/Left Motor/Current (Amps)'])).toEqual([
+      { head: 'Intake/Floor Motor', tail: 'Current (Amps)' },
+      { head: 'Shooter/Left Motor', tail: 'Current (Amps)' },
+    ]);
+    // a longer shared ending, as long as each name keeps a segment of its own
+    expect(splitSharedTail(['A/Motor/Current', 'B/Motor/Current'])).toEqual([
+      { head: 'A', tail: 'Motor/Current' },
+      { head: 'B', tail: 'Motor/Current' },
+    ]);
+  });
+  it('leaves names alone when nothing is shared, or a name would be left with nothing', () => {
+    expect(splitSharedTail(['Speed', 'Angle'])).toEqual([
+      { head: 'Speed', tail: '' },
+      { head: 'Angle', tail: '' },
+    ]);
+    expect(splitSharedTail(['Current', 'Left/Current'])).toEqual([
+      { head: 'Current', tail: '' },
+      { head: 'Left/Current', tail: '' },
+    ]);
+    expect(splitSharedTail(['Left/Current'])).toEqual([{ head: 'Left/Current', tail: '' }]);
+  });
+  it('splits only the names that share an ending with another', () => {
+    expect(splitSharedTail(['/Elevator/SupplyCurrentAmps', '/Intake/SupplyCurrentAmps', '/PowerDistribution/TotalCurrent'])).toEqual([
+      { head: '/Elevator', tail: 'SupplyCurrentAmps' },
+      { head: '/Intake', tail: 'SupplyCurrentAmps' },
+      { head: '/PowerDistribution/TotalCurrent', tail: '' },
     ]);
   });
 });

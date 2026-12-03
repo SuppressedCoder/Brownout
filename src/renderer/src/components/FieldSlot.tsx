@@ -107,6 +107,7 @@ export function FieldSlot({
   panel,
   placeholder = 'none',
   className = '',
+  row,
 }: {
   /** What the box is for, on the label line. */
   label?: ReactNode;
@@ -125,6 +126,8 @@ export function FieldSlot({
   /** What an empty box says. */
   placeholder?: ReactNode;
   className?: string;
+  /** One line: the label on the left, the field's own name on the right; its folder and the types it takes are in the tooltip. */
+  row?: boolean;
 }) {
   const allLogs = useStore(sessionStore, (s) => s.logs);
   const logs = logsProp ?? allLogs;
@@ -189,14 +192,22 @@ export function FieldSlot({
 
   const state = typing ? 'typing' : overBad ? 'bad' : overOk ? 'over' : fit === 'ok' ? 'lit' : miss.length ? 'missing' : value ? 'filled' : 'empty';
   const shown = overOk ? over!.key : value;
-  const title = typing ? undefined : overBad || reason ? (reason ?? undefined) : miss.length ? `${value}\n${missingText(miss, logs)}` : value;
+  const plain = typing ? undefined : overBad || reason ? (reason ?? undefined) : miss.length ? `${value}\n${missingText(miss, logs)}` : value;
+  // a row leaves out the list of types; the tooltip carries it
+  const title = row && types && !typing && !overBad && !reason ? [plain, `Takes ${types}`].filter(Boolean).join('\n') : plain;
 
   return (
-    <div className={`fslot-wrap${inline ? ' inline' : ''}${state === 'bad' || reason ? ' bad' : ''} ${className}`} data-testid={testId} data-state={state}>
+    <div
+      className={`fslot-wrap${inline ? ' inline' : ''}${row ? ' row' : ''}${state === 'bad' || reason ? ' bad' : ''} ${className}`}
+      data-testid={testId}
+      data-state={state}
+    >
       {!inline && (label || types) && (
         <div className="fslot-label">
-          <span className="fslot-name">{label}</span>
-          {types && (
+          <span className="fslot-name" title={row && types ? `Takes ${types}` : undefined}>
+            {label}
+          </span>
+          {types && !row && (
             <span className="fslot-types" title={types}>
               {types}
             </span>
@@ -464,6 +475,9 @@ export interface FieldListItem {
   note?: string;
 }
 
+/** The narrowest a shortened chip gets in a one-row strip; a chip with less room leaves the row. */
+const MIN_CHIP = 100;
+
 export function FieldList({
   items,
   spec,
@@ -476,6 +490,9 @@ export function FieldList({
   panel,
   className = '',
   lead,
+  onMore,
+  moreOn,
+  vertical,
 }: {
   items: FieldListItem[];
   spec?: FieldSpec;
@@ -492,6 +509,13 @@ export function FieldList({
   className?: string;
   /** Chips shown first that are not part of the list (the 2D field's robot, path and cameras); they wrap with it. */
   lead?: ReactNode;
+  /** Keep the chips on one row; called with how many fields (and whether + Field) the row cuts off. */
+  /** Keep the chips on one row; what doesn't fit goes behind "+N more", right after the last chip, which calls this. */
+  onMore?: () => void;
+  /** "+N more" is lit (what it opens is open). */
+  moreOn?: boolean;
+  /** One chip per line (the panel's options sheet): drops land above or below a chip. */
+  vertical?: boolean;
 }) {
   const linked = useStore(linkStore, (s) => (s.panel === panel ? null : s.key));
   const allLogs = useStore(sessionStore, (s) => s.logs);
@@ -503,10 +527,52 @@ export function FieldList({
   const [reason, setReason] = useState<string | null>(null);
   const [shakeAt, setShakeAt] = useState<number | null>(null);
   const addRef = useRef<HTMLSpanElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (fit === null) setOver(null);
   }, [fit]);
+  // one row: what doesn't fit leaves the row, and "+N more" follows the last chip that stays
+  const moreRef = useRef<HTMLButtonElement>(null);
+  const [cut, setCut] = useState<{ fields: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = rootRef.current;
+    if (!el || !onMore) return;
+    const measure = () => {
+      const chips = [...el.querySelectorAll<HTMLElement>(':scope > [data-testid=fchip], :scope > [data-testid=fchip-auto]')];
+      const add = addRef.current;
+      const more = moreRef.current;
+      for (const c of [...chips, add]) if (c) ((c.style.display = ''), (c.style.maxWidth = ''));
+      if (more) more.style.display = 'none';
+      const right = el.getBoundingClientRect().right + 0.5;
+      let next: { fields: number } | null = null;
+      if (add && add.getBoundingClientRect().right > right) {
+        // The row is full. Chips that fit stay; the first that doesn't is shortened (its name loses the
+        // start of its folder first) if there is room for a useful part of it, and the rest leave the row.
+        // "+N more" comes right after, so the row never has an empty gap in it. While typing, + Field
+        // keeps its place too.
+        if (more) more.style.display = '';
+        const reserve = (more ? more.offsetWidth + 4 : 0) + (typing ? add.offsetWidth + 4 : 0);
+        const limit = right - reserve;
+        let hidden = 0;
+        let cutting = false;
+        for (const c of chips) {
+          const r = c.getBoundingClientRect();
+          if (!cutting && r.right <= limit) continue;
+          if (!cutting && limit - r.left >= MIN_CHIP) c.style.maxWidth = `${Math.floor(limit - r.left)}px`;
+          else ((c.style.display = 'none'), hidden++);
+          cutting = true;
+        }
+        if (!typing) add.style.display = 'none';
+        next = { fields: hidden };
+      }
+      setCut((cur) => (cur?.fields === next?.fields ? cur : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  });
   useEffect(() => {
     if (!reason || over) return;
     const t = window.setTimeout(() => setReason(null), 3500);
@@ -523,12 +589,12 @@ export function FieldList({
   const where = (e: React.DragEvent, i: number): 'swap' | 'gap' => {
     if (!onReplace) return 'gap';
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
+    const x = vertical ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
     return x < 0.22 || x > 0.78 ? 'gap' : 'swap';
   };
   const gapIndex = (e: React.DragEvent, i: number) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    return e.clientX - r.left < r.width / 2 ? i : i + 1;
+    return (vertical ? e.clientY - r.top < r.height / 2 : e.clientX - r.left < r.width / 2) ? i : i + 1;
   };
 
   const dragOver = (e: React.DragEvent, at: number, mode: 'swap' | 'gap' | 'add') => {
@@ -569,7 +635,8 @@ export function FieldList({
 
   return (
     <div
-      className={`flist${fit === 'ok' ? ' lit' : ''} ${className}`}
+      ref={rootRef}
+      className={`flist${fit === 'ok' ? ' lit' : ''}${onMore ? ' one-row' : ''}${vertical ? ' column' : ''} ${className}`}
       data-testid={testId}
       onDragEnter={(e) => dragOver(e, items.length, 'add')}
       onDragOver={(e) => dragOver(e, items.length, 'add')}
@@ -655,6 +722,18 @@ export function FieldList({
           </>
         )}
       </span>
+      {onMore && (
+        <button
+          ref={moreRef}
+          className={`chip strip-more${moreOn ? ' on' : ''}`}
+          style={{ display: cut ? undefined : 'none' }}
+          onClick={onMore}
+          title="Show all of this panel's fields as a list, with its options"
+          data-testid="strip-more"
+        >
+          {cut && cut.fields > 0 ? `+${cut.fields} more` : 'All fields'}
+        </button>
+      )}
       {reason && <span className="fslot-tip in-list">{reason}</span>}
     </div>
   );

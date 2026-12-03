@@ -7,16 +7,21 @@
   --fg: #e8eaed;
   --fg2: #9aa0a6;
   --strong: #ffffff;
-  --accent: #4f9ef7;
-  --accent-soft: rgba(79, 158, 247, 0.2);
-  --active-bg: #2b4a75;
+  --accent: #d5dbe3;
+  --accent-soft: rgba(213, 219, 227, 0.2);
+  --on-accent: #15171c;
+  /* a lit (switched-on) control: the accent */
+  --lit: #d5dbe3;
+  --on-lit: #15171c;
+  --active-bg: #3a404b;
   --hover-bg: rgba(255, 255, 255, 0.06);
   --warn: #edc948;
   --err: #e15759;
   --ok: #59a14f;
   --err-text: #ff9da7;
   --warn-text: #f1d978;
-  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  /* Inter ships with the app (@fontsource-variable/inter), so every computer shows the same type. */
+  --font: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, Menlo, Consolas, monospace;
 }
 * {
@@ -30,6 +35,7 @@ body,
   background: var(--bg);
   color: var(--fg);
   font: 13px/1.35 var(--font);
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
 }
 button,
@@ -66,8 +72,9 @@ code {
 .header {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 10px;
   background: var(--bg2);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
@@ -90,27 +97,55 @@ code {
   align-items: center;
   flex-wrap: wrap;
 }
+/* a log: a filled pill with a square of its color (the only color on the header) */
 .log-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  border: 1px solid;
+  gap: 6px;
+  height: 24px;
   border-radius: 12px;
-  padding: 1px 4px 1px 6px;
+  padding: 0 4px 0 9px;
   background: var(--bg3);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 .log-chip.hidden-log {
   opacity: 0.45;
 }
 .log-chip .chip-name {
   cursor: pointer;
+  /* centered on the dot by its capital letters, not by the font's box (which sits the letters
+     about a pixel high in Inter); the star is an icon and is already centered */
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  position: relative;
+  top: 1px;
+}
+.log-chip .chip-name .primary-star {
+  position: relative;
+  top: -1px;
+}
+/* as tall as the capital letters beside it (9 px at 12.5 px Inter), so the two share a middle row */
+.log-chip .dot {
+  width: 9px;
+  height: 9px;
+}
+/* the full name from the file ("NYROC Q12") beside the simple name ("Match 1") */
+.log-chip .chip-full {
+  margin-left: 6px;
+  color: var(--fg2);
+  font-size: 11px;
+  font-weight: 500;
+}
+.header.compact .log-chip .chip-full {
+  display: none;
 }
 .dot {
   display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
   border: 1px solid transparent;
   cursor: pointer;
 }
@@ -146,10 +181,10 @@ code {
   font-size: 11px;
 }
 .tool-btn {
-  background: var(--bg3);
+  background: transparent;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 7px;
+  border-radius: 6px;
+  padding: 2px 8px;
   cursor: pointer;
   font-size: 12px;
   line-height: 16px;
@@ -159,9 +194,12 @@ code {
   border-color: var(--fg2);
   background: var(--hover-bg);
 }
-.tool-btn.active {
-  background: var(--active-bg);
-  border-color: var(--accent);
+/* lit = switched on: a light fill with dark text, the one strong thing a control can do */
+.tool-btn.active,
+.tool-btn.active:hover {
+  background: var(--lit);
+  border-color: var(--lit);
+  color: var(--on-lit);
 }
 .tool-btn.danger {
   color: var(--err);
@@ -169,10 +207,10 @@ code {
 .tool-select,
 .tool-input,
 .search {
-  background: var(--bg3);
+  background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 4px;
+  border-radius: 6px;
+  padding: 2px 6px;
   font-size: 12px;
   max-width: 220px;
 }
@@ -195,9 +233,54 @@ code {
   flex: none;
   gap: 4px;
   white-space: nowrap;
-  padding: 2px 6px;
+  height: 24px;
+  padding: 0 9px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 12px;
+}
+
+/* the view switch: one segmented control with words (Panels, Video, Power, Robot), the lit one filled */
+/* .tool-group sets a gap later in this file; this must win, or the segments float apart */
+.tool-group.view-switch {
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.view-switch .tool-btn {
+  border: none;
+  border-radius: 0;
+  padding: 3px 11px;
+  color: var(--fg2);
+  /* every segment as wide as its bold label, so lighting one never moves the others */
+  min-width: 66px;
+  justify-content: center;
+}
+.view-switch .tool-btn + .tool-btn {
+  border-left: 1px solid var(--line);
+}
+.view-switch .tool-btn.active {
+  color: var(--on-lit);
+  font-weight: 600;
+}
+/* hovering a segment brightens its label only: a filled hover read as a second lit segment,
+   and Chromium keeps :hover on the segment under a still pointer after the view changes */
+.view-switch .tool-btn:not(.active):hover {
+  background: transparent;
+  color: var(--fg);
+}
+.view-switch .tool-btn .icon {
+  display: none;
+}
+.header.compact .view-switch .hdr-text {
+  display: inline;
+}
+/* Panels-only header controls in the other views: they keep their room so nothing else moves */
+.hidden-slot {
+  visibility: hidden;
+}
+.ov-menu .hidden-slot {
+  display: none;
 }
 
 /* Panels */
@@ -317,6 +400,81 @@ code {
 .power-view .standalone-panel {
   flex: 1;
 }
+/* the Power view's graph (panels/PowerGraph.tsx): current stacked by subsystem */
+.power-graph {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.power-graph .canvas-host {
+  flex: 1;
+  min-height: 0;
+}
+.pg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 8px 2px;
+  font-size: 12px;
+}
+.pg-title {
+  font-weight: 600;
+  color: var(--strong);
+  margin-right: 6px;
+}
+.pg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.pg-chip:hover:not(:disabled):not(.static) {
+  background: var(--hover-bg);
+}
+.pg-chip:disabled,
+.pg-chip.static {
+  cursor: default;
+  border-color: transparent;
+}
+.pg-chip.on {
+  background: var(--lit);
+  border-color: var(--lit);
+  color: var(--on-lit);
+}
+.pg-chip i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+.pg-chip i.pg-line {
+  width: 14px;
+  height: 0;
+  border-radius: 0;
+  border-top: 2px solid var(--fg);
+}
+.pg-n {
+  color: var(--fg2);
+  font-size: 11px;
+}
+.pg-chip.on .pg-n {
+  color: inherit;
+}
+.pg-guess {
+  color: var(--fg2);
+  margin-left: auto;
+}
 /* Robot setup (components/RobotSetup.tsx): the field to drop on, the profile in tabs beside it */
 .robot-setup {
   flex-direction: row;
@@ -351,30 +509,222 @@ code {
   border-bottom: 1px solid var(--line);
 }
 .setup-profile .profile-bar {
-  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
 }
+/* the profile's name is the menu that picks it */
+.profile-pick {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 55%;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 2px 4px;
+  color: var(--strong);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.profile-pick:hover {
+  border-color: var(--line);
+}
+.profile-pick option {
+  background: var(--bg2);
+  color: var(--fg);
+  font-weight: 400;
+}
+.profile-used {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* one row of tabs, underlined; they share the width so none wraps */
 .rs-tabs {
   display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px 6px;
+  padding: 0 6px;
   border-bottom: 1px solid var(--line);
 }
 .rs-tab {
+  flex: 1 1 0;
+  min-width: 0;
   background: none;
   border: none;
-  border-radius: 3px;
-  padding: 3px 8px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 7px 2px 6px;
   color: var(--fg2);
-  font-size: 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .rs-tab:hover {
-  background: var(--hover-bg);
+  color: var(--fg);
 }
 .rs-tab.active {
-  background: var(--active-bg);
   color: var(--strong);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+/* Field tab: a summary, then groups of one-line rows */
+.setup-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 4px 0 4px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--bg3);
+  font-size: 12.5px;
+}
+.setup-gaps {
+  color: var(--warn-text);
+}
+.setup-group {
+  padding: 6px 0 4px;
+}
+.setup-group h4 {
+  margin: 4px 0 2px;
+  color: var(--fg2);
+  font-size: 12.5px;
+}
+.setup-group > .fslot-wrap.row,
+.cam-fold-body > .fslot-wrap.row {
+  margin: 1px 0;
+}
+.cam-fold {
+  margin: 2px 0;
+}
+.cam-fold-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 4px;
+  background: none;
+  border: none;
+  border-radius: 5px;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.cam-fold-head:hover {
+  background: var(--hover-bg);
+}
+.cam-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.cam-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cam-tags {
+  display: flex;
+  gap: 3px;
+}
+.cam-tag {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: var(--bg3);
+}
+.cam-tag.off {
+  background: none;
+  border: 1px dashed var(--line);
+  color: var(--fg2);
+}
+.cam-fold-body {
+  padding-left: 18px;
+}
+/* a line of Robot setup that is not a field: a label on the left (as wide as a field line's), the control after it */
+.setup-line {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-height: 30px;
+  font-size: 12.5px;
+}
+.setup-line > select,
+.setup-line > .tool-select {
+  justify-self: start;
+  max-width: 100%;
+}
+.setup-line-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.setup-line-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.setup-line-text {
+  color: var(--fg2);
+}
+.log-mark {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+/* the camera and subsystem lists (Robot setup tabs and their dialogs): no boxes, a rule between items */
+.subsys-editor > .callout {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--fg2);
+}
+.subsys-editor > .subsys-card {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  padding: 10px 0 6px;
+}
+.subsys-editor > .subsys-footer {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.subsys-editor > .subsys-card:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.subsys-editor > .hint {
+  padding-left: 0;
+}
+.subsys-editor .cam-slots {
+  gap: 1px;
+}
+.setup-hint {
+  color: var(--fg2);
+  font-size: 12px;
+  margin: 10px 0 0;
+}
+.rs-body.scroll {
+  overflow-x: hidden;
 }
 .rs-body {
   flex: 1;
@@ -583,12 +933,12 @@ code {
 .clickable {
   cursor: pointer;
 }
+/* section headings: sentence case, one step up from body text (no tracked capitals) */
 h4 {
-  margin: 10px 8px 4px;
-  font-size: 12px;
-  color: var(--fg2);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  margin: 12px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--strong);
 }
 
 /* Tables */
@@ -623,8 +973,19 @@ h4 {
   cursor: pointer;
 }
 .data-table tr.spread td {
+  /* how far apart the logs are: the point of comparing, so it stands out */
+  color: var(--strong);
+  font-weight: 600;
+  background: var(--bg3);
+  border-top: 1px solid var(--line);
+}
+.data-table tr.spread td:first-child {
   color: var(--fg2);
-  font-style: italic;
+  font-weight: 500;
+}
+.data-table td.bad {
+  color: var(--err-text);
+  font-weight: 600;
 }
 .kv {
   border-collapse: collapse;
@@ -675,6 +1036,12 @@ h4 {
 .console-row .text {
   white-space: pre-wrap;
   word-break: break-word;
+}
+.console-row .log-bar {
+  /* the whole entry, however many lines it wraps to */
+  align-self: stretch;
+  height: auto;
+  min-height: 12px;
 }
 .console-row.sev-error .text {
   color: var(--err-text);
@@ -1143,13 +1510,18 @@ h4 {
   --dv-activegroup-hiddenpanel-tab-color: var(--fg2);
   --dv-inactivegroup-visiblepanel-tab-color: var(--fg);
   --dv-inactivegroup-hiddenpanel-tab-color: var(--fg2);
-  --dv-tabs-and-actions-container-height: 28px;
-  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-tabs-and-actions-container-height: 30px;
+  --dv-tabs-and-actions-container-font-size: 13px;
   --dv-separator-border: var(--line);
   --dv-paneview-header-border-color: var(--line);
   --dv-tab-divider-color: var(--line);
   --dv-drag-over-background-color: var(--accent-soft);
   --dv-icon-hover-background-color: var(--hover-bg);
+}
+
+/* panel titles: the first thing to read in a panel, one step above the 12 px body */
+.grid-host .dv-tab .dv-default-tab-content {
+  font-weight: 600;
 }
 
 /* Buttons */
@@ -1171,7 +1543,7 @@ h4 {
 .btn.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 .btn.danger {
@@ -1298,11 +1670,10 @@ h4 {
   margin: 4px 2px;
 }
 .menu-heading {
-  padding: 6px 8px 2px;
+  padding: 8px 8px 2px;
   color: var(--fg2);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-size: 11px;
+  font-weight: 600;
 }
 .menu-empty {
   padding: 4px 8px 6px 34px;
@@ -1492,11 +1863,10 @@ h4 {
   padding: 4px 18px 16px;
 }
 .settings-page h3 {
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--fg2);
-  margin: 16px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--strong);
+  margin: 18px 0 6px;
 }
 .setting-row {
   display: flex;
@@ -1511,6 +1881,34 @@ h4 {
 }
 .setting-row.plain > span:first-child {
   flex: 1;
+}
+/* a folder setting: the path on its own line, the buttons at the top right */
+.setting-row.folder-row {
+  align-items: flex-start;
+}
+.setting-row.folder-row > span:first-child {
+  min-width: 0;
+}
+.folder-btns {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.folder-path {
+  display: block;
+  margin: 1px 0 3px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* native checkboxes, radios and sliders take the neutral accent, not the system blue */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--accent);
 }
 .setting-row input[type='checkbox'] {
   margin-top: 3px;
@@ -1570,16 +1968,7 @@ h4 {
   background: #23262e;
 }
 .theme-dark .theme-swatch i:nth-child(3) {
-  background: #4f9ef7;
-}
-.theme-light .theme-swatch i:nth-child(1) {
-  background: #ffffff;
-}
-.theme-light .theme-swatch i:nth-child(2) {
-  background: #e4e8ee;
-}
-.theme-light .theme-swatch i:nth-child(3) {
-  background: #1b6fd1;
+  background: #d5dbe3;
 }
 .theme-contrast .theme-swatch i:nth-child(1) {
   background: #000000;
@@ -1588,7 +1977,7 @@ h4 {
   background: #ffffff;
 }
 .theme-contrast .theme-swatch i:nth-child(3) {
-  background: #7cc0ff;
+  background: #ffffff;
 }
 .color-row {
   display: flex;
@@ -1786,6 +2175,10 @@ h4 {
 }
 .tool-btn.icon-only {
   padding: 3px 5px;
+}
+.tree-row .count {
+  margin-left: auto;
+  padding-left: 8px;
 }
 .btn {
   display: inline-flex;
@@ -2036,7 +2429,7 @@ h4 {
   left: -200px;
   padding: 3px 10px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-radius: 11px;
   font: 600 12px var(--font);
   white-space: nowrap;
@@ -2133,6 +2526,160 @@ h4 {
 }
 .power-body .hint {
   padding-left: 0;
+}
+/* Power: one line of numbers per log at the top */
+.power-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 4px;
+}
+.ps-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+.ps-log {
+  flex: 0 0 84px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.ps-tile {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 10px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+}
+.ps-tile.link-tile {
+  cursor: pointer;
+}
+.ps-tile.link-tile:hover {
+  border-color: var(--fg2);
+}
+.ps-k {
+  color: var(--fg2);
+  font-size: 11.5px;
+}
+.ps-v {
+  display: inline;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ps-v.bad {
+  color: var(--err-text);
+}
+.ps-n {
+  display: inline;
+  margin-left: 8px;
+  color: var(--fg2);
+  font-size: 11px;
+  white-space: nowrap;
+}
+/* Power: where the energy went, by subsystem and motor (panels/PowerMotors.tsx) */
+.power-motors td,
+.power-motors th {
+  font-variant-numeric: tabular-nums;
+}
+.power-motors .pm-logs th {
+  background: none;
+  color: var(--fg);
+  border-bottom: none;
+  padding-top: 6px;
+}
+.power-motors .pm-logs th .log-mark {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.power-motors th:first-child,
+.power-motors td:first-child {
+  width: 1%;
+  min-width: 220px;
+}
+.power-motors .pm-num-cell {
+  text-align: right;
+  width: 1%;
+}
+.pm-energy-head {
+  min-width: 200px;
+}
+.pm-energy {
+  display: grid;
+  grid-template-columns: 62px 40px minmax(60px, 1fr);
+  align-items: center;
+  column-gap: 8px;
+}
+.pm-num {
+  text-align: right;
+}
+.pm-pct {
+  text-align: right;
+  color: var(--fg2);
+}
+.pm-bar {
+  height: 8px;
+  border-radius: 2px;
+  background: var(--bg3);
+  overflow: hidden;
+}
+.pm-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+.pm-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.pm-chev-space {
+  width: 10px;
+  flex: none;
+}
+.pm-sub td {
+  background: var(--bg2);
+  font-weight: 600;
+  color: var(--strong);
+}
+.pm-sub .pm-pct,
+.pm-sub .pm-num-cell {
+  font-weight: 500;
+}
+.pm-sub.foldable {
+  cursor: pointer;
+}
+.pm-count {
+  color: var(--fg2);
+  font-weight: 400;
+  font-size: 11.5px;
+}
+.pm-motor td {
+  color: var(--fg);
+}
+.pm-motor td:first-child .pm-name {
+  padding-left: 34px;
+  color: var(--fg);
+}
+.pm-empty {
+  color: var(--fg2);
+}
+.pm-motor-name {
+  cursor: text;
+}
+.pm-rename {
+  width: 180px;
+  height: 22px;
+  font-weight: 400;
 }
 .callout {
   border: 1px solid var(--line);
@@ -2349,8 +2896,12 @@ h4 {
   color: var(--fg);
 }
 .channel.on {
-  background: var(--active-bg);
-  border-color: var(--accent);
+  background: var(--lit);
+  border-color: var(--lit);
+  color: var(--on-lit);
+}
+.channel.on b {
+  color: var(--on-lit);
 }
 .channel.taken {
   opacity: 0.5;
@@ -2408,16 +2959,16 @@ h4 {
 
 /* Camera editor */
 .cam-slot {
-  display: flex;
+  display: grid;
+  grid-template-columns: 116px auto auto;
+  justify-content: start;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  font-size: 12px;
+  column-gap: 10px;
+  margin-top: 2px;
+  font-size: 12.5px;
 }
 .cam-slot-label {
-  width: 118px;
-  flex: none;
-  color: var(--fg2);
+  min-width: 0;
 }
 .cam-slot-key {
   flex: 1;
@@ -2485,6 +3036,8 @@ h4 {
 }
 .video-note {
   position: absolute;
+  /* a message, not a control: the picture under it still zooms, pans and double-clicks */
+  pointer-events: none;
   left: 50%;
   top: 40%;
   transform: translate(-50%, -50%);
@@ -2895,6 +3448,37 @@ h4 {
   flex-direction: row;
   align-items: center;
 }
+/* one line: label | field name. The folder and the types are in the tooltip */
+.fslot-wrap.row {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+}
+.fslot-wrap.row .fslot-name {
+  max-width: 100%;
+  font-size: 12.5px;
+}
+.fslot-wrap.row .fslot {
+  min-height: 26px;
+  padding: 2px 8px;
+}
+.fslot-wrap.row .fslot.filled {
+  border-color: transparent;
+  background: transparent;
+}
+.fslot-wrap.row .fslot.filled:hover,
+.fslot-wrap.row .fslot.filled:focus-visible {
+  border-color: var(--line);
+  background: var(--bg2);
+}
+.fslot-wrap.row .fslot:not(.typing) .key-folder {
+  display: none;
+}
+.fslot-wrap.row .fslot-tip {
+  right: -1px;
+  white-space: normal;
+}
 .fslot-label {
   display: flex;
   align-items: baseline;
@@ -3171,10 +3755,8 @@ h4 {
   align-items: safe center;
   gap: 4px;
   min-width: 0;
-  max-height: 56px;
-  /* chips wrap; a strip never scrolls sideways */
-  overflow-x: hidden;
-  overflow-y: auto;
+  /* one row: chips that don't fit go behind "+N more" */
+  overflow: visible;
   padding: 3px 6px;
   border-bottom: 1px solid var(--line);
   scrollbar-width: thin;
@@ -3208,22 +3790,23 @@ h4 {
   font-family: var(--mono);
 }
 
-/* panel numbers: a square in the panel's color (lib/panelLinks.ts) */
+/* panel numbers: an outlined square; the number names the panel, hues are kept for logs */
 .pn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  min-width: 15px;
-  height: 15px;
+  min-width: 16px;
+  height: 16px;
   padding: 0 3px;
-  border-radius: 3px;
-  color: var(--on-panel);
+  border-radius: 4px;
+  border: 1px solid var(--fg2);
+  color: var(--fg2);
   font: 600 10px/1 var(--font);
 }
 .pn.small {
-  min-width: 13px;
-  height: 13px;
+  min-width: 14px;
+  height: 14px;
   font-size: 9px;
 }
 .row-pns {
@@ -3413,6 +3996,36 @@ h4 {
   gap: 4px;
   min-width: 0;
 }
+/* no cursor yet: no value line, rather than a lone dot under the name */
+.ip-val:has(.ip-num:empty) {
+  display: none;
+}
+/* a row whose name ends like its neighbours': its own part first, the shared ending after it,
+   dimmed and the first to be cut short */
+.ip-name {
+  flex: 1 1 auto;
+}
+.ip-name > .fkey {
+  flex: 0 1 auto;
+}
+.ip-tail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg2);
+}
+.search-folder .folder-tail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  color: var(--fg2);
+  margin-left: 6px;
+}
 .ip-val .dot,
 .ip-style .dot {
   width: 7px;
@@ -3473,4 +4086,178 @@ h4 {
 }
 .panel-frame .field-strip {
   padding-right: 64px;
+}
+/* one row of chips: what does not fit goes behind "+N more", which opens the panel's options sheet */
+.flist.one-row {
+  flex-wrap: nowrap;
+  /* clip, not hidden: the refusal tip below the row still shows */
+  overflow-x: clip;
+}
+.flist.one-row > * {
+  flex: none;
+}
+.flist.one-row > .fchip:not(.add) {
+  max-width: 70%;
+}
+.strip-more {
+  flex: none;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--fg);
+  background: var(--bg3);
+}
+.strip-more:hover,
+.strip-more.on {
+  background: var(--lit);
+  color: var(--on-lit);
+  border-color: var(--lit);
+}
+
+/* a panel's options view (components/PanelSheet.tsx): the panel large on the left, its options on the right */
+.modal.panel-sheet-modal {
+  width: 94vw;
+  height: 92vh;
+  max-height: 92vh;
+}
+.psm-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.psm-preview {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border-right: 1px solid var(--line);
+}
+.psm-preview .standalone-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  border: none;
+  border-radius: 0;
+}
+.psm-preview .standalone-panel > .panel-frame {
+  flex: 1;
+  min-width: 0;
+}
+/* the fields and the button that opened this view are on the right already */
+.psm-preview .field-strip,
+.psm-preview [data-testid='field-display'] {
+  display: none;
+}
+.psm-side {
+  flex: none;
+  width: 360px;
+}
+@media (max-width: 900px) {
+  .psm-side {
+    width: 300px;
+  }
+}
+.sheet-body {
+  overflow-y: auto;
+  padding: 2px 12px 12px;
+  scrollbar-width: thin;
+}
+.sheet-section {
+  padding: 8px 0 6px;
+  border-bottom: 1px solid var(--line);
+}
+.sheet-section:last-child {
+  border-bottom: none;
+}
+.sheet-section h4 {
+  margin: 4px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sheet-count {
+  color: var(--fg2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.sheet-note {
+  color: var(--fg2);
+  font-size: 11.5px;
+  line-height: 1.4;
+  margin: 6px 0 4px;
+}
+.sheet-section .setting-row {
+  padding: 4px 0;
+}
+.sheet-section .setting-row.disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sheet-section .setting-row.plain {
+  gap: 10px;
+}
+.sheet-section .setting-row.plain .setting-label {
+  flex: 1;
+}
+.sheet-slider input[type='range'] {
+  width: 150px;
+}
+.sheet-sub {
+  padding-left: 22px;
+}
+.sheet-seg {
+  display: inline-flex;
+  gap: 2px;
+}
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 2px;
+}
+.sheet-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.flist.column {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.flist.column > .fchip {
+  font-size: 11.5px;
+  justify-content: flex-start;
+}
+.flist.column > .fchip .fkey {
+  flex: 1;
+}
+.flist.column .fchip.gap-before::before,
+.flist.column .fchip.gap-after::after {
+  top: auto;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 2px;
+}
+.flist.column .fchip.gap-before::before {
+  top: -3px;
+}
+.flist.column .fchip.gap-after::after {
+  bottom: -3px;
+}
+/* Robot setup's field is only a place to drop fields and see the result: the fields are listed on
+   the right, and its display options belong to the field panels, so it has no strip or toolbar.
+   Its Fit button floats in the top right corner instead (double-click fits it too). */
+.rs-fit {
+  /* left of the panel's own corner button (copy as image) */
+  position: absolute;
+  top: 10px;
+  right: 44px;
+  z-index: 2;
+  background: var(--bg2);
+}
+.rs-field .field-strip,
+.rs-field .field-panel > .toolbar {
+  display: none;
 }

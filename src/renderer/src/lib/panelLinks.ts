@@ -30,12 +30,6 @@ export function panelNumber(id: string, order = gridStore.get().order): number {
   return order.indexOf(id) + 1;
 }
 
-/** How many colors panels cycle through (--panel-1 ... in lib/theme.ts). */
-export const PANEL_COLORS = 8;
-export function panelColorVar(n: number): string {
-  return `var(--panel-${((Math.max(1, n) - 1) % PANEL_COLORS) + 1})`;
-}
-
 /** What the pointer is on: a field (from the list or a chip) or a panel (its tab), and the fields to light. */
 export const linkStore = createStore<{ key: string | null; panel: string | null; keys: ReadonlySet<string> }>({
   key: null,

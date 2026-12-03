@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { WpilogWriter } from './wpilog/writer';
 import { LogData, type FieldInfo } from './log';
 import { detectCameras, analyzeCameras, tagIdsFromValue, poseFromValue } from './vision';
-import { controllerKeys, decodeButtons, decodePov } from './controller';
+import { controllerKeys, decodeButtons, decodePov, layoutFromName } from './controller';
 import { commandsFromNames, commandsFromBooleans, detectCommandSources } from './commands';
 import { reportHtml, matchClock, matchTitle, type ReportInput } from './report';
 import type { ModeRange } from './robotState';
@@ -128,6 +128,16 @@ describe('controllers', () => {
     expect(decodeButtons(undefined)).toEqual([]);
     // bit 31 and above still work (no 32-bit wraparound)
     expect(decodeButtons(2 ** 31, 32)[31]).toBe(true);
+  });
+
+  it('picks the drawing from the name the Driver Station reports', () => {
+    expect(layoutFromName('Controller (Xbox One For Windows)')).toBe('xbox');
+    expect(layoutFromName('Controller (Gamepad F310)')).toBe('xbox');
+    expect(layoutFromName('Wireless Controller')).toBe('playstation');
+    expect(layoutFromName('DualSense Wireless Controller')).toBe('playstation');
+    expect(layoutFromName('Logitech Extreme 3D')).toBe('list');
+    expect(layoutFromName('Arduino Leonardo')).toBe('list');
+    expect(layoutFromName(undefined)).toBe('xbox');
   });
 
   it('decodes the D-pad as an angle or as direction bits', () => {
@@ -269,6 +279,15 @@ describe('match report', () => {
     generatedAt: 1_780_000_000_000,
     appVersion: '0.5.0',
   };
+
+  it('uses the app typeface only from an inline WOFF2, and keeps modes grey', () => {
+    const font = 'data:font/woff2;base64,d09GMgABAAA=';
+    expect(reportHtml({ ...input, font })).toContain(`src: url(${font}) format("woff2")`);
+    expect(reportHtml({ ...input, font: 'https://example.com/inter.woff2' })).not.toContain('@font-face');
+    const html = reportHtml(input);
+    expect(html).not.toContain('@font-face');
+    expect(html).not.toMatch(/#d9f0dd|#dbe7fb|#1f3a5f|text-transform/);
+  });
 
   it('formats times since the first enable with the mode', () => {
     expect(matchClock(input.robotState, 82)).toBe('1:12.0 teleop');

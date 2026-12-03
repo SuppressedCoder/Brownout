@@ -106,6 +106,8 @@ export function CameraEditor({ profileId }: { profileId: string }) {
               <FieldSlot
                 key={s.slot}
                 label={s.label}
+                row
+                placeholder="Not set"
                 spec={s.spec}
                 value={c[s.slot]}
                 logs={mine}

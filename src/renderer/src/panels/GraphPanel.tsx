@@ -29,7 +29,7 @@ import { askText, toast, openSettings } from '../state/ui';
 import { useStore } from '../state/store';
 import { client } from '../worker/client';
 import { useCanvas, type DrawContext } from '../lib/useCanvas';
-import { drawTimeAxis, drawModeBands, drawCursor, niceStep, formatTick } from '../lib/draw';
+import { drawTimeAxis, drawModeBands, drawCursor, niceStep, formatTick, fillTextMid } from '../lib/draw';
 import { FIELD_DASHES, withAlpha, stringColor } from '../lib/colors';
 import { T } from '../lib/theme';
 import { decimateMinMax, visibleIndexRange, type Decimated } from '@core/decimate';
@@ -713,7 +713,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = pal.err;
-      ctx.font = '10px sans-serif';
+      ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillText(formatTick(th), x0 + 4, y - 2);
@@ -774,7 +774,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
     for (const ln of laneRects) {
       drawNumeric([ln.log], ln.y0 + 2, ln.y1 - 2);
       ctx.fillStyle = ln.log.color;
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = 'bold 11px "Inter Variable", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'top';
       ctx.fillText(ln.log.name, x1 - 4, ln.y0 + 3);
@@ -805,7 +805,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
         ctx.beginPath();
         ctx.rect(x0, laneY, x1 - x0, LANE_H - 2);
         ctx.clip();
-        ctx.font = '10px sans-serif';
+        ctx.font = '10px "Inter Variable", sans-serif';
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
         let lastEnd = -Infinity;
@@ -826,7 +826,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
             ctx.fillRect(a, laneY, Math.max(1, b - a), LANE_H - 2);
             if (b - a > 24) {
               ctx.fillStyle = '#111';
-              ctx.fillText(sv.slice(0, Math.floor((b - a) / 6)), Math.max(a, x0) + 3, laneY + LANE_H / 2 - 1);
+              fillTextMid(ctx, sv.slice(0, Math.floor((b - a) / 6)), Math.max(a, x0) + 3, laneY + LANE_H / 2 - 1);
             }
           }
         }
@@ -839,10 +839,10 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
         legend.push({ color: log.color, dash: [], label: (logs.length > 1 ? `${log.name} · ` : '') + shortKey(s.key), value });
       }
       ctx.fillStyle = logs.length > 1 ? log.color : pal.fg2;
-      ctx.font = '10px sans-serif';
+      ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(shortKey(s.key, 1).slice(0, 9), x0 - 4, laneY + LANE_H / 2 - 1);
+      fillTextMid(ctx, shortKey(s.key, 1).slice(0, 9), x0 - 4, laneY + LANE_H / 2 - 1);
       laneY += LANE_H;
     }
   }
@@ -867,7 +867,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
   // Legend: one line above the plot (never over the data). Click it for the full list.
   if (legend.length) {
     ctx.save();
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const sy = TOP + STRIP_H / 2 - 2;
@@ -889,10 +889,10 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
       ctx.setLineDash([]);
       ctx.fillStyle = pal.fg2;
       const maxW = right - reserve - lx - 22;
-      ctx.fillText(l.label, lx + 22, sy, Math.max(20, maxW));
+      fillTextMid(ctx, l.label, lx + 22, sy, Math.max(20, maxW));
       if (l.value) {
         ctx.fillStyle = pal.strong;
-        ctx.fillText(l.value, lx + 22 + ctx.measureText(`${l.label}  `).width, sy);
+        fillTextMid(ctx, l.value, lx + 22 + ctx.measureText(`${l.label}  `).width, sy);
       }
       lx += w;
       shown++;
@@ -900,7 +900,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
     if (shown < legend.length) {
       ctx.fillStyle = pal.accent;
       ctx.textAlign = 'right';
-      ctx.fillText(`+${legend.length - shown} more`, right, sy);
+      fillTextMid(ctx, `+${legend.length - shown} more`, right, sy);
       ctx.textAlign = 'left';
     }
     // Full list, opened by clicking the strip
@@ -932,11 +932,11 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = pal.fg;
-        ctx.fillText(l.label, bx + 32, y);
+        fillTextMid(ctx, l.label, bx + 32, y);
         if (l.value) {
           ctx.textAlign = 'right';
           ctx.fillStyle = pal.strong;
-          ctx.fillText(l.value, bx + w - 6, y);
+          fillTextMid(ctx, l.value, bx + w - 6, y);
           ctx.textAlign = 'left';
         }
       });
@@ -947,7 +947,7 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
   // Note for graphs with their own time range
   if (!settings.linked) {
     ctx.fillStyle = pal.warn;
-    ctx.font = '10px sans-serif';
+    ctx.font = '10px "Inter Variable", sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
     ctx.fillText(`own range · ${formatTime(t0)} to ${formatTime(t1)}`, x1 - 4, plotTop + 2);

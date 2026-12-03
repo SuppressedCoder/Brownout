@@ -198,6 +198,25 @@ async function main() {
     );
     await page.screenshot({ path: resolve(outDir, 'ui-field-filter.png') });
     await page.keyboard.press('Escape');
+    // Parts: each part of a struct or array as its own field; off lists whole fields only
+    await input.fill('Robot');
+    await page.waitForTimeout(200);
+    const listed = () =>
+      page.locator('[data-testid=field-tree] .tree-row.field').evaluateAll((els) => els.map((e) => (e as unknown as { dataset: { key: string } }).dataset.key));
+    const withParts = await listed();
+    await page.locator('[data-testid=parts-toggle]').click();
+    await page.waitForTimeout(200);
+    const wholeOnly = await listed();
+    check(
+      'Parts off lists whole fields only, and says so',
+      wholeOnly.length > 0 &&
+        wholeOnly.length < withParts.length &&
+        (await page.locator('[data-testid=parts-toggle]').getAttribute('aria-pressed')) === 'false' &&
+        /whole fields/.test((await page.locator('[data-testid=parts-toggle]').getAttribute('title')) ?? ''),
+      `${withParts.length} -> ${wholeOnly.length}`,
+    );
+    await page.locator('[data-testid=parts-toggle]').click();
+    await input.fill('');
     check('Escape clears the search', (await page.locator('[data-testid=type-chip]').count()) === 0 && (await input.inputValue()) === '');
     // results that share a folder: the folder once above a box of them, each row only the rest of its name
     await input.type('power');
@@ -465,6 +484,33 @@ async function main() {
   // click sets the cursor; resize handle
   await page.mouse.click(xOfT(60), tl.y + 40);
   check('clicking the timeline sets the cursor', Math.abs((await state<number>(page, 's.timeStore.get().cursor')) - 60) < 1.5);
+
+  console.log('Timeline: event badges and mode lanes');
+  type EvLane = { rowY: number; groups: { x: number; kinds: string[] }[]; readout: { x: number; n: number } | null };
+  const lane = await state<EvLane>(page, 's.timelineEvents()');
+  const order = ['brownout', 'error', 'disconnect', 'warning', 'alert', 'overrun', 'reboot', 'vision'];
+  const rank = (k: string) => (order.indexOf(k) < 0 ? order.length : order.indexOf(k));
+  check(
+    'nearby events share one badge, most serious first',
+    lane.rowY > 0 &&
+      lane.groups.some((g) => g.kinds.length > 1) &&
+      lane.groups.every((g) => g.kinds.every((k, i) => i === 0 || rank(g.kinds[i - 1]) <= rank(k))),
+    JSON.stringify(lane.groups.slice(0, 4)),
+  );
+  check(
+    'badges do not overlap',
+    lane.groups.every((g, i) => i === 0 || g.x - lane.groups[i - 1].x > 16),
+  );
+  const multi = lane.groups.find((g) => g.kinds.length > 1)!;
+  await page.mouse.move(tl.x + multi.x, tl.y + lane.rowY + 11, { steps: 2 });
+  await page.waitForTimeout(150);
+  const opened = await state<EvLane>(page, 's.timelineEvents()');
+  check('hovering a badge lists every event in it', opened.readout?.n === multi.kinds.length, JSON.stringify(opened.readout));
+  await page.mouse.move(tl.x + multi.x, tl.y + 4);
+  await page.waitForTimeout(150);
+  check('...and the list closes when the pointer leaves the lane', (await state<EvLane>(page, 's.timelineEvents()')).readout === null);
+  const modes = await state<Record<string, string>>(page, 's.settingsStore.get().modeColors');
+  check('auto and teleop have colors of their own: orange and blue', modes.auto === '#e8893a' && modes.teleop === '#3a6fb5', JSON.stringify(modes));
 
   console.log('Timeline: scrub, snap, grips, ruler');
   const laneY = tl.y + 40;
@@ -881,6 +927,9 @@ async function main() {
       await page.waitForTimeout(200);
     };
     await front(gid);
+    // the strip is one row: give the graph the whole grid so its chips fit
+    await page.locator(`[data-panel="${gid}"] [data-testid=panel-maximize]`).click();
+    await page.waitForTimeout(300);
     // pointing at the field's chip lights its row in the list
     await page.locator(`[data-panel="${gid}"] [data-testid=fchip][data-key="/Shooter/SupplyCurrentAmps"]`).hover();
     await page.waitForTimeout(100);
@@ -960,6 +1009,47 @@ async function main() {
       after3.some((x) => x.key === statorKey && x.axis === 'right'),
       JSON.stringify(after3),
     );
+    // many fields: the strip stays one row, and "+N more" opens the panel's sheet with every field
+    {
+      const saved = await state<unknown[]>(page, `s.panelStore.get().panels['${gid}'].series`);
+      await page.evaluate(
+        `(() => { const s = window.__brownout; const keys = s.sessionStore.get().logs[0].fields.filter(f => f.type === 'double').slice(0, 12).map(f => f.key); s.panelStore.set(st => ({ panels: { ...st.panels, ['${gid}']: { ...st.panels['${gid}'], series: keys.map(key => ({ key, axis: 'left' })) } } })); })()`,
+      );
+      await page.waitForTimeout(300);
+      const strip = page.locator(`[data-panel="${gid}"] .field-strip`);
+      const more = strip.locator('[data-testid=strip-more]');
+      const label = (await more.count()) ? await more.innerText() : '';
+      const fill = (await page.evaluate(`(() => {
+        const list = document.querySelector('[data-panel="${gid}"] .field-strip .flist');
+        const shown = [...list.querySelectorAll(':scope > [data-testid=fchip]')].filter((c) => c.style.display !== 'none');
+        const more = list.querySelector('[data-testid=strip-more]').getBoundingClientRect();
+        return { shown: shown.length, gap: more.left - shown[shown.length - 1].getBoundingClientRect().right, inside: more.right <= list.getBoundingClientRect().right + 0.5 };
+      })()`)) as { shown: number; gap: number; inside: boolean };
+      check(
+        'a strip with more fields than fit stays one row, and "+N more" follows the last chip with no gap',
+        ((await strip.evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 32 &&
+          /^\+\d+ more$/.test(label) &&
+          Number(label.slice(1).split(' ')[0]) === 12 - fill.shown &&
+          fill.gap <= 6 &&
+          fill.inside,
+        `${label} | ${JSON.stringify(fill)}`,
+      );
+      await more.click();
+      await page.waitForSelector('[data-testid=panel-sheet]');
+      const listed = await page.locator('[data-testid=panel-sheet] [data-testid=sheet-list] [data-testid=fchip]').count();
+      check('"+N more" opens the panel\'s sheet with every field on its own line', listed === 12, String(listed));
+      await page.screenshot({ path: resolve(outDir, 'ui-strip-sheet.png') });
+      await page.locator('[data-testid=panel-sheet] [data-testid=sheet-list] [data-testid=fchip]').nth(11).locator('.chip-btn[title=Remove]').click();
+      check('...where a field can be removed', (await seriesOf(gid)).length === 11);
+      await page.locator('[data-testid=panel-sheet-close]').click();
+      check('...and the close button puts it away', (await page.locator('[data-testid=panel-sheet]').count()) === 0);
+      await page.evaluate(
+        `window.__brownout.panelStore.set(st => ({ panels: { ...st.panels, ['${gid}']: { ...st.panels['${gid}'], series: ${JSON.stringify(saved)} } } }))`,
+      );
+      await page.waitForTimeout(200);
+    }
+    await page.locator(`[data-panel="${gid}"] [data-testid=panel-maximize]`).click();
+    await page.waitForTimeout(300);
     // statistics: one slot
     await page.locator('[data-testid=field-search-input]').fill('BatteryVoltage');
     await page.waitForTimeout(200);
@@ -1026,6 +1116,27 @@ async function main() {
       removed && (await seriesOf(gid)).includes('/Intake/SupplyCurrentAmps'),
       (await seriesOf(gid)).join(','),
     );
+    {
+      // names that end the same way lead with what tells them apart: a box says the shared ending once
+      const saved = await state<unknown[]>(page, `s.panelStore.get().panels[${JSON.stringify(gid)}].series`);
+      const P = 'NT:/SmartDashboard/Subsystems/';
+      const fake = ['Intake/Floor Motor', 'Shooter/Left Motor', 'Kicker/Motor'].map((x) => `${P}${x}/Current (Amps)`);
+      const setSeries = (series: unknown) =>
+        page.evaluate(
+          `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(gid)}]: { ...st.panels[${JSON.stringify(gid)}], series: ${JSON.stringify(series)} } } })); })()`,
+        );
+      await setSeries(fake.map((key) => ({ key, axis: 'left' })));
+      await page.waitForTimeout(300);
+      const head = await sec.locator('[data-testid=folder-tail]').allInnerTexts();
+      const rowText = await sec.locator('[data-testid=ip-row] .ip-key').allInnerTexts();
+      check(
+        'In panels: rows that end the same way show what tells them apart, and the box names the shared ending once',
+        head.join() === 'each /Current (Amps)' && rowText.some((t) => t.includes('Floor Motor')) && rowText.every((t) => !t.includes('Current (Amps)')),
+        `${head.join()} | ${rowText.join(' | ')}`,
+      );
+      await setSeries(saved);
+      await page.waitForTimeout(200);
+    }
     // two rows both in view (a short section can't scroll while a test drags)
     const [k0, k1] = await sec
       .locator('[data-testid=ip-row]')
@@ -1050,13 +1161,23 @@ async function main() {
   check('the Power button opens the Power view with the power report', (await page.locator('[data-testid=power-view] .power-panel').count()) === 1);
   check(
     '...the panel grid steps aside, and Add panel with it',
-    !(await page.locator('.grid-wrap').isVisible()) && (await page.locator('[data-testid=add-panel]').count()) === 0,
+    // Add panel keeps its room (hidden) so the header does not shift, but it can't be seen or clicked
+    !(await page.locator('.grid-wrap').isVisible()) && !(await page.locator('[data-testid=add-panel]').isVisible()),
   );
   check(
-    '...and a battery graph sits above the report',
-    (await page.locator('[data-view-panel="view:battery"] canvas').count()) === 1 &&
-      (await state<number>(page, `s.panelStore.get().panels['view:battery'].series.length`)) > 0,
+    '...and above the report, current stacked by subsystem: with none set up, motors grouped by folder, and the battery voltage',
+    (await page.locator('[data-testid=power-graph] canvas').count()) === 1 &&
+      (await page.locator('[data-testid=power-graph-legend]').innerText()).includes('Grouped by folder'),
+    await page.locator('[data-testid=power-graph-legend]').innerText(),
   );
+  {
+    const legend = await page.locator('[data-testid=power-graph-legend]').innerText();
+    check(
+      '...its names are the folders, plus Not assigned and the battery',
+      ['Elevator', 'Intake', 'Shooter', 'Not assigned', 'Battery voltage'].every((n) => legend.includes(n)),
+      legend,
+    );
+  }
   check('with no subsystems it explains what to do', (await page.locator('[data-testid=subsystems-empty]').count()) === 1);
   await page.locator('[data-testid=subsystems-empty] .btn').click();
   await page.waitForSelector('[data-testid=subsystem-editor]');
@@ -1088,7 +1209,7 @@ async function main() {
   await page.waitForTimeout(500);
   const rep = await state<
     {
-      stats: { name: string; share: number; energyWh: number; peakCurrent: number }[];
+      stats: { name: string; share: number; energyWh: number; peakCurrent: number; motors?: { energyWh: number }[] }[];
       unassigned: { share: number } | null;
       brownouts: { atDip: { id: string; amps: number }[] }[];
     }[]
@@ -1100,7 +1221,35 @@ async function main() {
     rep[0].stats.every((x) => x.energyWh > 0 && x.peakCurrent > 0),
     JSON.stringify(rep[0].stats.map((x) => [x.name, x.energyWh.toFixed(2)])),
   );
-  check('the table lists each subsystem and the unassigned rest', (await page.locator('[data-testid=subsystem-table] tbody tr').count()) === 5);
+  check('the table lists each subsystem and the unassigned rest', (await page.locator('[data-testid=subsystem-table] tbody tr.pm-sub').count()) === 5);
+  check(
+    'each subsystem with several motors lists them, one line per channel or field',
+    (await page.locator('[data-testid=subsystem-table] tr[data-subsystem=Drive] ~ tr.pm-motor').count()) >= 8 &&
+      (await page.locator('[data-testid=subsystem-table] tr.pm-motor[data-motor="ch:0"]').count()) === 1,
+  );
+  check(
+    'a motor has its own energy, average and peak',
+    rep[0].stats.find((x) => x.name === 'Drive')!.motors!.length === 8 &&
+      Math.abs(
+        rep[0].stats.find((x) => x.name === 'Drive')!.motors!.reduce((a, m) => a + m.energyWh, 0) - rep[0].stats.find((x) => x.name === 'Drive')!.energyWh,
+      ) < 1e-6,
+  );
+  check(
+    'the summary leads with energy, peak, lowest voltage, brownouts and battery',
+    /Energy used[\s\S]*Peak current[\s\S]*Lowest voltage[\s\S]*Brownouts[\s\S]*Battery resistance/.test(
+      await page.locator('[data-testid=power-summary]').innerText(),
+    ),
+  );
+  // name a motor: double-click it, type, Enter; it is saved in the robot profile
+  await page.locator('[data-testid=subsystem-table] tr.pm-motor[data-motor="ch:0"] [data-testid=motor-name]').first().dblclick();
+  await page.locator('[data-testid=motor-rename]').fill('Front left drive');
+  await page.locator('[data-testid=motor-rename]').press('Enter');
+  await page.waitForTimeout(300);
+  check(
+    'double-clicking a motor names it, in the robot profile',
+    (await state<Record<string, string>>(page, 's.profileStore.get().profiles[0].motorNames'))['ch:0'] === 'Front left drive' &&
+      (await page.locator('[data-testid=subsystem-table] tr.pm-motor[data-motor="ch:0"]').first().innerText()).includes('Front left drive'),
+  );
   const browned = rep.findIndex((r) => r.brownouts.length > 0);
   const elevatorId = (await state<{ id: string; name: string }[]>(page, 's.profileStore.get().profiles[0].subsystems')).find((x) => x.name === 'Elevator')!.id;
   check(
@@ -1118,10 +1267,31 @@ async function main() {
       .catch(() => 'no card'),
   );
   check(
+    '...and names the motors that were drawing',
+    (
+      (await page
+        .locator('[data-testid=brownout-motors]')
+        .first()
+        .innerText()
+        .catch(() => '')) as string
+    ).includes('Elevator'),
+  );
+  check(
     'current per subsystem becomes graphable fields',
     (await state<number>(page, `s.sessionStore.get().logs[0].fields.filter(f => f.key.startsWith('/Brownout/Subsystems/')).length`)) === 5,
   );
-  check('the stacked chart is drawn', (await page.locator('[data-testid=subsystem-chart] canvas').count()) === 1);
+  check('the stacked graph now uses the subsystems', !(await page.locator('[data-testid=power-graph-legend]').innerText()).includes('Grouped by folder'));
+  await page.locator('[data-testid=power-graph-chip]', { hasText: 'Drive' }).click();
+  await page.waitForTimeout(300);
+  check(
+    'clicking a subsystem splits its band into its motors, and again joins them',
+    (await state<string | null>(page, 's.powerGraphStore.get().split')) === 'drive' &&
+      (await page.locator('[data-testid=power-graph-chip].on').innerText()).includes('Drive'),
+    String(await state<string | null>(page, 's.powerGraphStore.get().split')),
+  );
+  await page.locator('[data-testid=power-graph-chip]', { hasText: 'Drive' }).click();
+  await page.waitForTimeout(200);
+  check('...and joins them again', (await page.locator('[data-testid=power-graph-chip].on').count()) === 0);
   check('no emoji in the power report', (await pictographs(page)) === '', await pictographs(page));
   await page.screenshot({ path: resolve(outDir, 'ui-power.png') });
   await page.evaluate(`window.__brownout.timeStore.set({ selection: [0, 15] })`);
@@ -1166,9 +1336,49 @@ async function main() {
   await page.locator('[data-testid=setup-tab-power]').click();
   check('Robot setup shows the profile’s subsystems', (await page.locator('[data-testid=robot-setup] .subsys-card').count()) === 4);
   await page.locator('[data-testid=setup-tab-logs]').click();
-  check('...and which profile each open log uses', (await page.locator('[data-testid=robot-setup] .rs-body .setting-row select').count()) >= 2);
+  check('...and which profile each open log uses', (await page.locator('[data-testid=robot-setup] .rs-body .setup-line select').count()) >= 2);
+  await page.locator('[data-testid=setup-tab-robot]').click();
+  check(
+    'Robot setup, Robot tab: one line per setting, like the Field tab',
+    (await page.locator('[data-testid=robot-section] .setup-line').count()) === 6 &&
+      (await page.locator('[data-testid=controller-layout]').inputValue()) === 'auto' &&
+      ((await page
+        .locator('[data-testid=robot-section] .setup-line')
+        .first()
+        .evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 34,
+  );
   await page.locator('[data-testid=setup-tab-field]').click();
   await page.screenshot({ path: resolve(outDir, 'ui-robot-setup.png') });
+  check(
+    'Robot setup: the tabs fit one row, and the Field tab sums up what is set',
+    ((await page.locator('[data-testid=robot-setup] .rs-tabs').evaluate((e) => Math.round(e.getBoundingClientRect().height))) as number) <= 34 &&
+      /\d+ of 7 set/.test(await page.locator('[data-testid=setup-summary]').innerText()),
+    await page.locator('[data-testid=setup-summary]').innerText(),
+  );
+  check(
+    'Robot setup: the field has no strip or toolbar (its fields are listed on the right)',
+    !(await page.locator('[data-testid=setup-field] .field-strip').first().isVisible()) &&
+      !(await page.locator('[data-testid=setup-field] [data-testid=field-display]').first().isVisible()) &&
+      (await page.locator('[data-testid=setup-field] canvas').count()) > 0,
+  );
+  {
+    // ...but it has its own Fit button: greyed out until the field is zoomed or moved, then it centers it again
+    const fit = page.locator('[data-testid=setup-field-fit]');
+    const before = await fit.isDisabled();
+    const box = (await page.locator('[data-testid=setup-field] canvas').first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(200);
+    const after = await fit.isDisabled();
+    await fit.click();
+    await page.waitForTimeout(200);
+    const view = await state<{ zoom?: number; center?: unknown }>(page, `s.panelStore.get().panels['view:setup-field']`);
+    check(
+      'Robot setup: Fit is greyed out at first, lights up once zoomed, and brings the whole field back',
+      before && !after && (view.zoom ?? 1) === 1 && view.center === undefined && (await fit.isDisabled()),
+      JSON.stringify([before, after, view.zoom, view.center]),
+    );
+  }
   // drag the robot's pose onto the field: a menu at the drop point asks what it is
   {
     const search = page.locator('[data-testid=field-search-input]');
@@ -1186,8 +1396,9 @@ async function main() {
       offered.some((t) => t.includes('The robot’s position')) &&
         offered.some((t) => t.includes('where it thinks the robot is')) &&
         (await state<string | undefined>(page, 's.profileStore.get().profiles[0].roleOverrides.robotPose')) === '/RealOutputs/Odometry/Robot' &&
-        // the box shows the folder and the name in two spans
-        ((await page.locator('[data-testid=role-robotPose-box]').innerText()) ?? '').replace(/\s+/g, '').includes('Odometry/Robot'),
+        // a row shows the field's own name; its full name and the types it takes are in the tooltip
+        (await page.locator('[data-testid=role-robotPose-box]').innerText()).trim() === 'Robot' &&
+        ((await page.locator('[data-testid=role-robotPose-box]').getAttribute('title')) ?? '').startsWith('/RealOutputs/Odometry/Robot\nTakes '),
       offered.join(' | '),
     );
     await page.locator('[data-testid=role-robotPose-box]').hover();
@@ -1317,14 +1528,34 @@ async function main() {
     await page.mouse.move(5, 5);
     const withPic = await page.screenshot({ clip });
     await page.locator('[data-testid=field-display]').first().click();
-    check('the field Display menu is fully visible', (await menuState(page)) === 'ok', await menuState(page));
+    await page.waitForSelector('[data-testid=panel-sheet]');
+    {
+      const sb = (await page.locator('[data-testid=panel-sheet]').boundingBox())!;
+      const vp = (await page.evaluate('[innerWidth, innerHeight]')) as [number, number];
+      const groups = await page.locator('[data-testid=panel-sheet] .sheet-section h4').allInnerTexts();
+      check(
+        'one click on Display opens a full view like the video sync: the field large on the left, the options grouped on the right',
+        (await page.locator('[data-testid=panel-sheet-preview] .field-panel canvas').count()) === 1 &&
+          sb.width > vp[0] * 0.85 &&
+          sb.x >= 0 &&
+          sb.y >= 0 &&
+          sb.x + sb.width <= vp[0] &&
+          sb.y + sb.height <= vp[1] &&
+          (await menuState(page)) !== 'ok' &&
+          ['Field', 'Robot', 'Path', 'Vision', 'View'].every((g) => groups.includes(g)) &&
+          groups.some((g) => g.startsWith('Fields')),
+        groups.join(', '),
+      );
+    }
+    await page.screenshot({ path: resolve(outDir, 'ui-field-sheet.png') });
+    check('the sheet offers the field picture, on by default', await page.locator('[data-testid=field-opt-picture] input').isChecked());
     check(
-      'the Display menu offers the field picture, on by default',
-      (await page.locator('.menu .menu-item', { hasText: 'Field picture' }).first().locator('.menu-icon svg').count()) === 1,
+      '...with a tag map choice for seasons that have two',
+      (await page.locator('[data-testid=panel-sheet] button', { hasText: 'AndyMark' }).count()) === 1,
     );
-    check('...with a tag map choice for seasons that have two', (await page.locator('.menu .menu-item', { hasText: 'AndyMark field' }).count()) === 1);
-    await page.locator('.menu .menu-item', { hasText: 'Field picture' }).first().click();
+    await page.locator('[data-testid=field-opt-picture]').click();
     await page.keyboard.press('Escape');
+    check('Esc puts the sheet away, even with a checkbox focused', (await page.locator('[data-testid=panel-sheet]').count()) === 0);
     await page.mouse.move(5, 5);
     await page.waitForTimeout(300);
     const withoutPic = await page.screenshot({ clip });
@@ -1354,7 +1585,7 @@ async function main() {
     dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [p] })) as never;
   }, fieldJson);
   await page.locator('[data-testid=field-display]').first().click();
-  await page.locator('.menu .menu-item', { hasText: 'Load your own field picture' }).click();
+  await page.locator('[data-testid=field-load-picture]').click();
   await page.waitForFunction(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return (globalThis as any).__brownout.sessionStore.get().customFields.length === 1;
@@ -1416,26 +1647,23 @@ async function main() {
     await page.waitForTimeout(400);
     const withCams = await page.screenshot({ clip });
     await page.locator('[data-testid=field-display]').first().click();
-    check(
-      'the Display menu lists the camera view',
-      (await page.locator('.menu .menu-item', { hasText: 'Cameras' }).first().locator('.menu-icon svg').count()) === 1,
-    );
-    await page.locator('.menu .menu-item', { hasText: 'Cameras' }).first().click();
+    check('the field options list the camera view, on', await page.locator('[data-testid=field-opt-cameras] input').isChecked());
+    await page.locator('[data-testid=field-opt-cameras]').click();
     await page.keyboard.press('Escape');
     await page.mouse.move(5, 5);
     await page.waitForTimeout(300);
     const withoutCams = await page.screenshot({ clip });
     check('camera lines, ghost estimates and the readout are drawn on the field', !withCams.equals(withoutCams));
     await page.locator('[data-testid=field-display]').first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Cameras' }).first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Tags-seen tracks' }).click();
+    await page.locator('[data-testid=field-opt-cameras]').click();
+    await page.locator('[data-testid=field-opt-tag-tracks]').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
     const tracks = await state<string[]>(page, 's.sessionStore.get().timelineTracks');
     check('the tags-seen tracks go on the timeline, one per camera', tracks.filter((k) => k.endsWith('/TagsSeen')).length === 2, tracks.join(', '));
     await page.screenshot({ path: resolve(outDir, 'ui-cameras.png') });
     await page.locator('[data-testid=field-display]').first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Set up cameras' }).click();
+    await page.locator('[data-testid=field-setup-cameras]').click();
     await page.waitForSelector('[data-testid=camera-editor]');
     check('the camera editor says what it found', (await page.locator('[data-testid=camera-editor] .callout').innerText()).includes('found 2 cameras'));
     await page.locator('[data-testid=detect-cameras]').click();
@@ -1478,6 +1706,90 @@ async function main() {
     'the controller panel finds joystick 0',
     (await page.locator('.controller-panel canvas').count()) === 1 && (await page.locator('.controller-panel .panel-placeholder').count()) === 0,
   );
+  check(
+    'the controller is drawn from its name by default',
+    (
+      await page
+        .locator('.controller-panel .tool-select, .controller-panel select')
+        .evaluateAll((els) => els.map((e) => (e as unknown as { value: string }).value))
+    ).includes('auto'),
+  );
+  {
+    // one log, the panel maximized: room for a callout beside every control
+    await page.locator('.controller-panel').first().hover();
+    await page.locator('.panel-frame:has(.controller-panel) [data-testid=panel-maximize]').first().click();
+    const pid = await state<string>(page, `Object.keys(s.panelStore.get().panels).find((k) => s.panelStore.get().panels[k].type === 'controller')`);
+    const logId = await state<string>(page, 's.sessionStore.get().logs[0].id');
+    await page.evaluate(
+      `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(pid)}]: { ...st.panels[${JSON.stringify(pid)}], source: ${JSON.stringify(logId)} } } })); })()`,
+    );
+    await page.evaluate(`window.__brownout.timeStore.set({ cursor: 61.3 })`);
+    await page.waitForTimeout(500);
+    type Callout = { id: string; name: string; x: number; y: number };
+    const usedCalls = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
+    check(
+      'by default only the controls used in the log get a label',
+      usedCalls.length > 0 && usedCalls.length < 16 && (await page.locator('[data-testid=controller-labels]').inputValue()) === 'used',
+      JSON.stringify(usedCalls.map((c) => c.id)),
+    );
+    await page.locator('[data-testid=controller-labels]').selectOption('all');
+    await page.waitForTimeout(300);
+    const calls = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
+    check(
+      'with room, every control of the pad gets a labelled callout',
+      calls.length === 16 && calls.some((c) => c.name === 'A') && calls.some((c) => c.id === 'ls') && calls.some((c) => c.id === 'lt'),
+      JSON.stringify(calls.map((c) => c.id)),
+    );
+    {
+      // the triggers ride down the outer sides below the bumpers, so their labels come lower
+      const y = (id: string) => calls.find((c) => c.id === id)?.y ?? NaN;
+      check(
+        'the triggers sit on the sides, below the bumpers',
+        y('lt') > y('lb') + 20 && y('rt') > y('rb') + 20,
+        JSON.stringify([y('lb'), y('lt'), y('rb'), y('rt')]),
+      );
+    }
+    const south = calls.find((c) => c.id === 'south');
+    const host = await page.locator('.controller-panel .canvas-host').first().boundingBox();
+    if (south && host) {
+      await page.mouse.dblclick(host.x + south.x, host.y + south.y);
+      await page.waitForSelector('.dialog-input');
+      await page.locator('.dialog-input').fill('Intake');
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(400);
+    }
+    const labels = await state<Record<string, string>>(
+      page,
+      `(() => { const l = s.sessionStore.get().logs[0]; const p = s.profileStore.get().profiles.find((x) => x.id === l.profileId) ?? s.profileStore.get().profiles[0]; return p ? p.controllerLabels : {}; })()`,
+    );
+    check('double-clicking a callout names what that button does, in the robot profile', labels.south === 'Intake', JSON.stringify(labels));
+    await page.screenshot({ path: resolve(outDir, 'ui-controller-callouts.png') });
+    {
+      // a control the log never uses still gets its label once it has a name
+      const unused = calls.map((c) => c.id).find((id) => !usedCalls.some((c) => c.id === id) && id !== 'south');
+      await page.evaluate(
+        `(() => { const s = window.__brownout; const l = s.sessionStore.get().logs[0]; s.profileStore.set((st) => ({ profiles: st.profiles.map((p) => p.id === l.profileId ? { ...p, controllerLabels: { ...p.controllerLabels, ${JSON.stringify(unused ?? 'none')}: 'Named' } } : p) })); })()`,
+      );
+      await page.locator('[data-testid=controller-labels]').selectOption('used');
+      await page.waitForTimeout(300);
+      const again = await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`);
+      check(
+        'a named control keeps its label when only used controls are labelled',
+        !!unused && again.some((c) => c.id === unused),
+        `${unused} ${JSON.stringify(again.map((c) => c.id))}`,
+      );
+      await page.screenshot({ path: resolve(outDir, 'ui-controller-used.png') });
+      await page.locator('[data-testid=controller-labels]').selectOption('none');
+      await page.waitForTimeout(300);
+      check('Labels: None draws the pad alone', (await state<Callout[]>(page, `s.controllerCallouts(${JSON.stringify(pid)})`)).length === 0);
+      await page.locator('[data-testid=controller-labels]').selectOption('used');
+    }
+    await page.evaluate(
+      `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(pid)}]: { ...st.panels[${JSON.stringify(pid)}], source: 'all' } } })); })()`,
+    );
+    await page.keyboard.press('Control+Enter');
+    await page.waitForTimeout(300);
+  }
   await page.evaluate(`window.__brownout.timeStore.set({ cursor: 61.3 })`);
   await page.waitForTimeout(500);
   await page.screenshot({ path: resolve(outDir, 'ui-controller.png') });
@@ -1789,30 +2101,31 @@ async function main() {
     );
     await page.waitForTimeout(300);
     check('the robot’s parts are drawn on the 2D field', !withParts.equals(noParts));
-    // the Display menu hides all parts, one part, or the robot names
+    // the field options hide all parts, one part, or the robot names
     const fieldSettings = () =>
       state<{ showParts?: boolean; hiddenParts?: string[]; showLabels?: boolean }>(
         page,
         `Object.entries(s.panelStore.get().panels).find(([id, p]) => p.type === 'field' && !id.startsWith('view:'))[1]`,
       );
     await page.locator('.field-panel [data-testid=field-display]').first().click();
-    await page.locator('.menu [data-testid=field-show-parts]').click();
+    await page.locator('[data-testid=panel-sheet] [data-testid=field-show-parts]').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(250);
     await page.mouse.move(5, 5);
     const hiddenAll = await page.screenshot({ clip });
     check(
-      'the Display menu can hide the robot’s parts',
+      'the field options can hide the robot’s parts',
       (await fieldSettings()).showParts === false && !hiddenAll.equals(withParts) && hiddenAll.equals(noParts),
     );
     await page.locator('.field-panel [data-testid=field-display]').first().click();
-    await page.locator('.menu [data-testid=field-show-parts]').click();
-    await page.locator('.menu [data-testid=field-part]').first().click();
+    const sheet = page.locator('[data-testid=panel-sheet]');
+    await sheet.locator('[data-testid=field-show-parts]').click();
+    await sheet.locator('[data-testid=field-part]').first().click();
     check('...or one part at a time', (await fieldSettings()).showParts !== false && (await fieldSettings()).hiddenParts?.length === 1);
-    await page.locator('.menu [data-testid=field-part]').first().click();
-    await page.locator('.menu .menu-item', { hasText: 'Robot names' }).click();
+    await sheet.locator('[data-testid=field-part]').first().click();
+    await sheet.locator('.setting-row', { hasText: 'Robot names' }).click();
     check('...and the robot names', (await fieldSettings()).showLabels === false && (await fieldSettings()).hiddenParts?.length === 0);
-    await page.locator('.menu .menu-item', { hasText: 'Robot names' }).click();
+    await sheet.locator('.setting-row', { hasText: 'Robot names' }).click();
     await page.keyboard.press('Escape');
   }
   await page.screenshot({ path: resolve(outDir, 'ui-robot-on-field.png') });
@@ -1953,14 +2266,35 @@ async function main() {
   );
 
   const vt = () => page.evaluate(`document.querySelector('[data-testid=video]').currentTime`) as Promise<number>;
-  await page.locator('[data-testid=video-scrub]').fill('2');
-  await page.waitForTimeout(400);
-  check('the scrub bar moves the video while it is not synced', Math.abs((await vt()) - 2) < 0.05, String(await vt()));
-  await page.evaluate(`window.__brownout.timeStore.set({ cursor: 44, playing: false })`);
+  check(
+    'the unsynced panel has no video controls of its own: frame steps live in the sync view',
+    (await page.locator('.video-panel [data-testid=video-scrub], .video-panel [data-testid=video-play]').count()) === 0 &&
+      (await page.locator('.video-panel .toolbar [title*="one frame"]').count()) === 0 &&
+      (await page.locator('[data-testid=video-sync]:not(.active)').innerText()).trim() === 'Sync',
+  );
+  // one click on Sync opens the sync view (no menu); pair auto start with video 0:02
   await page.locator('[data-testid=video-sync]').click();
-  check('the Sync menu is fully visible', (await menuState(page)) === 'ok', await menuState(page));
-  await page.locator('.menu .menu-item', { hasText: 'This frame is the cursor' }).click();
-  await page.waitForSelector('[data-testid=video-synced]');
+  await page.waitForSelector('[data-testid=video-sync-view]');
+  check('one click on Sync opens the sync view', (await page.locator('.menu').count()) === 0);
+  await page.waitForTimeout(400);
+  await page.locator('[data-testid=video-sync-marker-auto]').click();
+  await page.locator('[data-testid=video-sync-goto]').fill('2');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  await page.locator('[data-testid=video-sync-pair]').click();
+  await page.locator('[data-testid=video-sync-apply]').click();
+  await page.waitForSelector('[data-testid=video-sync].active');
+  check(
+    'the synced panel shows Synced lit, and still no frame buttons',
+    (await page.locator('[data-testid=video-sync].active').innerText()).trim() === 'Synced' &&
+      (await page.locator('.video-panel .toolbar [title*="one frame"]').count()) === 0,
+  );
+  check(
+    'the sync details are in the Synced button’s hover, not in a line under the video',
+    ((await page.locator('[data-testid=video-sync]').getAttribute('title')) ?? '').includes('video 0:00 is') &&
+      !(await page.locator('.video-panel .video-bar').innerText()).includes('Synced'),
+    (await page.locator('[data-testid=video-sync]').getAttribute('title')) ?? '',
+  );
   {
     // the panel's picture zooms around the pointer, drags, and double-click fits
     const vid = await state<string>(page, 'Object.entries(s.panelStore.get().panels).find(([, p]) => p.type === "video")[0]');
@@ -2002,21 +2336,18 @@ async function main() {
       JSON.stringify(fit),
     );
   }
-  const sync = await state<{ lmv: number; offset: number }>(
+  const sync = await state<{ lmv: number; offset: number; auto: number }>(
     page,
-    `(() => { const l = s.sessionStore.get().logs[0]; return { lmv: s.videoStore.get().byLog[l.fileName].logMinusVideo, offset: l.offset }; })()`,
+    `(() => { const l = s.sessionStore.get().logs[0]; return { lmv: s.videoStore.get().byLog[l.fileName].logMinusVideo, offset: l.offset, auto: l.robotState.autoStart }; })()`,
   );
-  check('syncing stores the log-to-video offset', Math.abs(sync.lmv - (44 - sync.offset - 2)) < 0.05, JSON.stringify(sync));
-  await page.evaluate(`window.__brownout.timeStore.set({ cursor: 47.5 })`);
+  check('syncing stores the log-to-video offset', Math.abs(sync.lmv - (sync.auto - 2)) < 0.05, JSON.stringify(sync));
+  await page.evaluate(`window.__brownout.timeStore.set({ cursor: ${sync.auto + sync.offset + 3.5} })`);
   await page.waitForTimeout(500);
   check('moving the timeline cursor seeks the video', Math.abs((await vt()) - 5.5) < 0.06, String(await vt()));
-  await page.locator('.video-panel [title*="one frame later"]').click();
-  const nudged = await state<number>(page, `s.videoStore.get().byLog[s.sessionStore.get().logs[0].fileName].logMinusVideo`);
-  check('the frame buttons fine-tune the sync by one frame', Math.abs(sync.lmv - nudged - 1 / 30) < 1e-6, String(sync.lmv - nudged));
   await page.evaluate(`window.__brownout.timeStore.set({ cursor: 300 })`);
   await page.waitForTimeout(300);
   check('past the end of the video it says so', (await page.locator('.video-note').innerText()).includes('The video ended'));
-  await page.evaluate(`window.__brownout.timeStore.set({ cursor: 46 })`);
+  await page.evaluate(`window.__brownout.timeStore.set({ cursor: ${sync.auto + sync.offset + 2} })`);
   await page.waitForTimeout(300);
   await page.keyboard.press('Space');
   await page.waitForTimeout(1600);
@@ -2029,9 +2360,8 @@ async function main() {
   check('...and pauses with it', (await page.evaluate(`document.querySelector('[data-testid=video]').paused`)) === true);
   await page.screenshot({ path: resolve(outDir, 'ui-video.png') });
 
-  // reopen the sync view from the menu: it starts from the saved sync; re-pair auto start with 0:01 and apply
+  // reopen the sync view with Sync: it starts from the saved sync; re-pair auto start with 0:01 and apply
   await page.locator('[data-testid=video-sync]').click();
-  await page.locator('.menu .menu-item', { hasText: 'Open the sync view' }).click();
   await page.waitForSelector('[data-testid=video-sync-view]');
   await page.waitForTimeout(500);
   check('the sync view starts from the saved sync', (await page.locator('[data-testid=video-sync-status]').innerText()).includes('Paired'));
@@ -2055,7 +2385,6 @@ async function main() {
   console.log('Two-moment sync (a video whose clock runs slow)');
   {
     await page.locator('[data-testid=video-sync]').click();
-    await page.locator('.menu .menu-item', { hasText: 'Open the sync view' }).click();
     await page.waitForSelector('[data-testid=video-sync-view]');
     await page.waitForTimeout(400);
     const rs = await state<{ auto: number; teleop: number; offset: number }>(
@@ -2090,6 +2419,28 @@ async function main() {
     const pr = (await page.evaluate(`document.querySelector('[data-testid=video]').playbackRate`)) as number;
     await page.keyboard.press('Space');
     check('...and plays the video at the corrected speed', Math.abs(pr - 0.98) < 0.002, String(pr));
+  }
+  {
+    // Remove sync lives in the sync view; then sync again so the next session finds it
+    await page.locator('[data-testid=video-sync]').click();
+    await page.waitForSelector('[data-testid=video-sync-view]');
+    await page.locator('[data-testid=video-sync-remove]').click();
+    await page.waitForTimeout(200);
+    check(
+      'Remove sync in the sync view forgets the sync and keeps the video',
+      (await state<number | null>(page, `s.videoStore.get().byLog[s.sessionStore.get().logs[0].fileName].logMinusVideo`)) === null &&
+        (await page.locator('[data-testid=video-sync]:not(.active)').innerText()).trim() === 'Sync',
+    );
+    await page.locator('[data-testid=video-sync]').click();
+    await page.waitForSelector('[data-testid=video-sync-view]');
+    await page.waitForTimeout(400);
+    await page.locator('[data-testid=video-sync-marker-auto]').click();
+    await page.locator('[data-testid=video-sync-goto]').fill('1');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    await page.locator('[data-testid=video-sync-pair]').click();
+    await page.locator('[data-testid=video-sync-apply]').click();
+    await page.waitForSelector('[data-testid=video-sync].active');
   }
 
   console.log('Video offering');
@@ -2164,16 +2515,41 @@ async function main() {
   const clipTypes = await app.evaluate(async ({ clipboard }) => (await clipboard.read()).flatMap((i) => i.types)).catch((e) => [`error: ${e}`]);
   check('the clipboard holds a PNG', clipTypes.includes('image/png'), clipTypes.join(','));
 
+  {
+    // canvas text beside a swatch or inside a box is centered on its capitals, in every font the canvases use
+    const offsets = await state<number[]>(
+      page,
+      `(() => ['10px "Inter Variable", sans-serif', '11px "Inter Variable", sans-serif', '600 11px "Inter Variable", sans-serif', '10px ui-monospace, monospace'].map((font) => {
+        const c = document.createElement('canvas'); c.width = 40; c.height = 40; const g = c.getContext('2d');
+        g.font = font; g.fillStyle = '#fff'; s.fillTextMid(g, 'H', 4, 20);
+        const d = g.getImageData(0, 0, 40, 40).data; let top = -1, bot = -1;
+        for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) if (d[(y * 40 + x) * 4 + 3] > 128) { if (top < 0) top = y; bot = y; }
+        return (top + bot + 1) / 2 - 20; }))()`,
+    );
+    check(
+      'canvas labels sit centered on their swatches (capitals centered within a pixel)',
+      offsets.every((o) => Math.abs(o) <= 1),
+      JSON.stringify(offsets),
+    );
+  }
   console.log('Settings');
   await page.locator('[data-testid=settings-btn]').click();
   await page.waitForSelector('.modal.settings');
   check('no emoji in settings', (await pictographs(page)) === '', await pictographs(page));
   await page.screenshot({ path: resolve(outDir, 'ui-settings-general.png') });
   await page.locator('.settings-tab', { hasText: 'Appearance' }).click();
-  await page.locator('.theme-card', { hasText: 'Light' }).click();
-  await page.waitForTimeout(300);
-  check('light theme applies', (await page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`)) === '#ffffff');
-  await page.screenshot({ path: resolve(outDir, 'ui-settings-appearance.png') });
+  {
+    const bg = () => page.evaluate(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`);
+    const cards = await page.locator('.theme-card').allInnerTexts();
+    check('the themes are Dark and High contrast only (no light theme)', cards.length === 2 && !cards.some((c) => /light/i.test(c)), cards.join(' | '));
+    await page.locator('.theme-card', { hasText: 'High contrast' }).click();
+    await page.waitForTimeout(300);
+    check('high-contrast theme applies', (await bg()) === '#000000', String(await bg()));
+    await page.screenshot({ path: resolve(outDir, 'ui-settings-appearance.png') });
+    await page.locator('.theme-card', { hasText: 'Dark' }).click();
+    await page.waitForTimeout(300);
+    check('dark theme applies again', (await bg()) === '#15171c', String(await bg()));
+  }
   await page.locator('.settings-tab', { hasText: 'Keybinds' }).click();
   await page.locator('.keycap[data-action=play]').click();
   await page.keyboard.press('p');
@@ -2194,7 +2570,6 @@ async function main() {
   await page.keyboard.press('Escape');
   check('Esc closes settings', (await page.locator('.modal.settings').count()) === 0);
   await page.waitForTimeout(200);
-  await page.screenshot({ path: resolve(outDir, 'ui-light.png') });
   await page.keyboard.press('p');
   check('the rebound key works', await state<boolean>(page, 's.timeStore.get().playing'));
   await page.keyboard.press('Space');
@@ -2314,7 +2689,7 @@ async function main() {
     )
     .then(() => true)
     .catch(() => false);
-  check('a log’s video and its sync are remembered', restoredVideo && (await page.locator('[data-testid=video-synced]').count()) === 1);
+  check('a log’s video and its sync are remembered', restoredVideo && (await page.locator('[data-testid=video-sync].active').count()) === 1);
   check(
     'the demo robot comes with parts, one linked to the turret angle',
     (await state<number>(page, `s.profileStore.get().profiles.find(p => p.name === 'Demo robot').layers.filter(l => l.link).length`)) === 1,
@@ -2342,9 +2717,19 @@ async function main() {
   await page.screenshot({ path: resolve(outDir, 'ui-replay.png') });
 
   console.log('Video review');
+  const switchAt = () => page.locator('[data-testid=view-panels]').boundingBox();
+  const switchInPanels = await switchAt();
   await page.keyboard.press('Control+2');
   await page.waitForSelector('[data-testid=video-review]');
   await page.waitForTimeout(600);
+  {
+    const switchInVideo = await switchAt();
+    check(
+      'the view switch stays put when the view changes (the Panels-only controls sit left of it)',
+      !!switchInPanels && !!switchInVideo && Math.abs(switchInPanels.x - switchInVideo.x) < 1,
+      JSON.stringify({ switchInPanels, switchInVideo }),
+    );
+  }
   {
     const vb = await page.locator('[data-view-panel="view:video"]').boundingBox();
     const fb = await page.locator('[data-view-panel="view:field"]').boundingBox();

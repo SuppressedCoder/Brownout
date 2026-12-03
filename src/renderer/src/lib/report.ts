@@ -10,6 +10,8 @@ import { askChoice, toast } from '../state/ui';
 import { client } from '../worker/client';
 import { logWallClock } from './power';
 import { downloadText } from './persist';
+// the app's typeface, inlined so the report page matches the app and still fetches nothing
+import interWoff2 from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?inline';
 
 /** Thin a series to about `buckets` low/high pairs, so dips survive. */
 export function thin(t: Float64Array, v: Float64Array, buckets = 360): { t: number[]; v: number[] } {
@@ -55,7 +57,8 @@ export async function reportInput(log: LogEntry): Promise<ReportInput> {
     if (s && s.kind === 'number') voltage = thin(s.t, s.v as Float64Array);
   }
   return {
-    name: log.name,
+    // the report stands on its own, so it uses the log's full name ("NYROC Q12"), not "Match 1"
+    name: log.fullName,
     fileName: log.fileName,
     matchInfo: log.matchInfo,
     robotState: log.robotState,
@@ -76,6 +79,7 @@ export async function reportInput(log: LogEntry): Promise<ReportInput> {
     when: logWallClock(log),
     generatedAt: Date.now(),
     appVersion: __APP_VERSION__,
+    font: interWoff2,
   };
 }
 
@@ -101,7 +105,7 @@ export async function exportMatchReport(logId?: string): Promise<void> {
   try {
     const input = await reportInput(log);
     const html = reportHtml(input);
-    const base = `${matchTitle(log.matchInfo, log.name)} report`
+    const base = `${matchTitle(log.matchInfo, log.fullName)} report`
       .replace(/[^\w .-]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();

@@ -1,6 +1,6 @@
 # Brownout: every feature, and how to use it
 
-*For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`).*
+_For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`)._
 
 Last brought up to date: 2026-11-17 (after pull request #14).
 
@@ -23,11 +23,11 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 ### 2.1 Why did the robot brown out? (the Power view)
 
 1. Open the match's log. Press **P**, or click **Power** in the header.
-2. **The graph across the top** is battery voltage (left axis) and total current (right axis), with a dashed line at the brownout threshold. Where the voltage dives under it, the robot browned out. If the log has no voltage, the graph shows motor currents instead and says what is missing.
+2. **The graph across the top** is **current stacked by subsystem**: one colored band per subsystem (the colors of the table below), so the top edge is the robot's total current and each band's height is what that subsystem drew. "Not assigned" (gray) is on top when the total current is logged. Battery voltage is the plain line on the right axis, with the brownout threshold dashed red; red lines mark brownouts. **Hover** for every band's current and the voltage at that moment. **Click a band, or its name above the graph, to split that subsystem into its motors**, and again to join them. Until subsystems are set up, motors are grouped by the folder their current is logged in ("Grouped by folder" above the graph). A log with no motor currents shows battery voltage and total current as lines instead. With several logs, each gets its own lane.
 3. **The report below it** has, from top to bottom:
-   - **the totals:** lowest voltage (click to go there), peak current, energy used, time enabled;
-   - **one card per brownout:** when it happened, how low the voltage went, and **what was drawing current at the dip and over the half second before it**. This needs power subsystems (step 4);
-   - **power by subsystem:** how much of the energy each mechanism used, its average and peak current (click the peak to go there), and a **stacked current chart** that follows the timeline;
+   - **the summary, one line per log:** energy used (with the average current), peak current and lowest voltage (click either to go there), brownouts, battery resistance;
+   - **where the energy went:** each subsystem, and under it **each of its motors** (every PDH/PDP channel and every current field assigned to it), with its energy, a bar for its share of everything the robot used, its average current while enabled and its peak (click the peak to go there). With several logs, each gets its own columns. Click a subsystem to fold its motors; a subsystem with one motor names it on its line. **Double-click a motor to name it** ("Front left drive" instead of "Channel 3"); the name is saved in the robot profile and used in the brownout cards too. "Not assigned" is the measured total minus every motor listed;
+   - **one card per brownout:** when it happened, how low the voltage went, **the motors drawing the most at the dip**, and what each subsystem drew at the dip and over the half second before it. This needs power subsystems (step 4);
    - **the deepest voltage dips** and who was drawing at each;
    - **battery health:** the battery's internal resistance and a rating.
 4. **Tell Brownout which motors make which mechanism** (once per robot; it is saved in the robot profile):
@@ -50,17 +50,18 @@ Last brought up to date: 2026-11-17 (after pull request #14).
    3. press **"This frame is auto start"**, then Apply.
 
    If the video slips later in the match, also pair teleop end (section 11).
+
 5. **Play** (Space) or **drag in the timeline**: the video and the robot on the field move together. If you sync the video at auto start, the robot on the field should start moving when the robot in the video does.
 6. **Moments to check:** position jumps, camera disagreements, brownouts, connection losses and restarts, in match time. Click one to jump the video and the field there.
 7. **Several logs open?** The Log menu on the video side picks which match is reviewed; the field follows it.
-8. The video panel and the field work exactly like their versions in the grid: the field's Display menu, zoom and so on.
+8. The video panel and the field work exactly like their versions in the grid: the field's Display options, zoom and so on.
 
 ### 2.3 Compare matches side by side
 
-1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each gets its own color, shown on its chip in the header.
+1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each gets a simple name, **Match 1, Match 2, Match 3** in the order you opened them, which the panels, tables and timeline use; its chip in the header also shows its full name from the file ("NYROC Q12"), and the match report uses the full name. Each also gets its own color, shown on its chip. Log colors are never used for anything else, so a color on screen always means a log.
 2. **Line them up:** **Align** in the header, **Auto start** (the default) puts t = 0 at the start of auto in every log. To fix a small offset by eye, **Alt-drag that log's lane** on the timeline.
 3. **Pick the layout:** Preset, **Compare Matches** gives:
-   - **Compare matches table:** one row per log: event, match, alliance, auto routine, code version, time enabled, minimum and average voltage, brownouts, peak current, energy, battery resistance, loop overruns, errors, position vs vision findings, path errors. Click a value to go to that moment. **+ Field** (under its tab) adds min, mean and max columns for any number, over enabled, auto, teleop or the whole log;
+   - **Compare matches table:** one row per log: event, match, alliance, auto routine, code version, time enabled, minimum and average voltage, brownouts, peak current, energy, battery resistance, loop overruns, errors, position vs vision findings, path errors. Click a value to go to that moment. The **Spread** row at the bottom (highest minus lowest) is the one to read first, and a value past a limit (a minimum below the brownout threshold, any brownout or error) is red. **+ Field** (under its tab) adds min, mean and max columns for any number, over enabled, auto, teleop or the whole log;
    - **an overlaid battery graph:** every log on the same axes, in its own color;
    - **the 2D field** with every log's robot, and a long trail so whole paths overlay;
    - **voltage statistics** per log.
@@ -99,13 +100,13 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 ### 2.7 See what the robot code was doing (the Commands panel)
 
 1. **Add panel**, Commands.
-2. Every command that ran is a row; each run is a bar on that row, one lane per log. Hover a bar for its start and length; **click it to go there**. Commands running at the cursor light up (tinted row, bold name, how long it has run), and one that just started flashes. **Click a name** to go to that command's next run (Shift+click: the one before).
+2. Every command that ran is a row; each run is a bar on that row, one lane per log. Hover a bar for its start and length; **click it to go there**. Commands running at the cursor are marked (a faint tint, a bar at the left edge, a semibold name, how long it has run), and one that just started glows briefly. **Click a name** to go to that command's next run (Shift+click: the one before).
 3. **No commands shown?** The robot code must record them. Section 8, Commands has the two ways, with code. You never add fields to this panel by hand: it finds the command list itself. The field box under its tab is only for a log that keeps the list under an unusual name.
 
 ### 2.8 Check the driver's inputs (the Controller panel)
 
 1. **Add panel**, Controller (or Preset, **Match Replay**, which puts it next to the video, the field and the commands).
-2. It shows the sticks, triggers, D-pad and buttons at the cursor. Pick the Driver Station **port** (the number used in the robot code) and the layout: Xbox, PlayStation, or a numbered list for flight sticks and button boards.
+2. It draws the controller as it looks, with what is pressed lit in the log's color, at the cursor. Pick the Driver Station **port** (the number used in the robot code). The drawing is picked from the controller's name (Xbox, PlayStation, or a numbered list for flight sticks and button boards); **Layout** sets it by hand.
 3. Play or scrub the timeline to watch the driver's inputs alongside what the robot did.
 
 ### 2.9 Find code problems
@@ -124,11 +125,12 @@ From left to right:
 - **Undo and redo** (Ctrl+Z, Ctrl+Shift+Z, or the Edit menu): take back what you changed: panels added, removed, moved or set up, timeline tracks, logs opened or closed (a closed log opens again from its file), offsets, colors, hidden logs, the alignment mode, bookmarks and robot profiles. Moving around in time (cursor, zoom, playback) is not undone. Each step is one change you made; a toast says what was undone. In a text box, Ctrl+Z undoes your typing instead.
 - **Log chips**, one per open log, in its color:
   - **click the colored dot** to hide or show that log everywhere;
-  - **click the name** to make it the *primary* log (the alignment reference, and the log whose modes shade the graphs). The primary log has a star;
+  - the chip shows the simple name (Match 1) and the full name from the file (NYROC Q12; hidden in compact view);
+  - **click the name** to make it the _primary_ log (the alignment reference, and the log whose modes shade the graphs). The primary log has a star;
   - **the close button** closes it;
   - **hover** for the file name, size and alignment offset.
 - **Close all**, next to the log chips when two or more logs are open, closes every log at once (also in the File menu).
-- **View switch: Panels, Video, Power, Robot** (Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4). See section 9; Robot setup is section 12.
+- **View switch: Panels, Video, Power, Robot** (Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4): one row of four words in the header, the view you are in filled. The words stay in compact view. See section 9; Robot setup is section 12.
 - **Align:** how logs are lined up (section 4).
 - **Preset menu** and **Add panel** (only in the Panels view, section 7).
 - **Potato mode**, **Settings** (Ctrl+,), and the **help** button: this guide and the shortcuts and tips (?, or F1 for the guide).
@@ -186,12 +188,12 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 
 **Lanes and tracks:**
 
-- **mode lanes**, one per log: disabled, auto, teleop, utility and e-stop, labeled inside wide bands;
-- **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10);
-- **battery strip:** voltage color-coded, red below the brownout threshold;
+- **mode lanes**, one per log: auto, teleop, utility and e-stop as solid bands with their name written inside ("Auto", "Teleop") wherever the band is wide enough; disabled is the faint gap between them. Auto is orange (and striped, for anyone who cannot tell the colors apart), teleop blue, utility purple, an e-stop red. The same colors shade graphs when **Modes** is on. The key at the bottom left repeats them, and Settings has a color for each mode;
+- **events:** brownouts (lightning), program restarts, loop overruns (clock), errors, warnings, alerts, connection losses, and position and vision findings (target, section 10), each a 20 px square badge in its own color: brownout red, error orange, warning yellow, alert pink, loop overrun teal, lost connection purple, position and vision blue, program start grey (the same colors mark them in Console & events and Video review). Events too close together to tell apart share one badge, which shows the most serious of them and a count in its corner; a short bar under it in each log's color says which logs they came from. **Hover a badge** to list everything in it: the time, the kind and the message, one line each;
+- **battery strip:** quiet while the voltage is fine, amber below 10.5 V and stronger below 8.5 V, red below the brownout threshold;
 - **bookmarks:** **B** adds one at the cursor with an optional note ("got hit here"). Alt-click the "Bookmarks" label to remove them all;
 - **your tracks:** add any field from the field list (its "Add as a timeline track" button). On/off fields draw as bars, text and state fields as labeled segments, numbers as a color strip, with the value at the cursor at the right. Good for "has a game piece", the superstructure state, the selected auto. Alt-click a track's label to remove it;
-- **tags-seen tracks**, one per camera (the 2D field's Display menu).
+- **tags-seen tracks**, one per camera (the 2D field's **Display** options, Vision).
 
 **Size:** drag the timeline's top edge to any height; double-click the edge for automatic height; the height button (Ctrl+T) cycles compact, standard and expanded.
 
@@ -207,10 +209,10 @@ The timeline is the only thing that moves time: the cursor, the visible range an
 - **Double-click** a field to add it to the active panel.
 - **Star** a field to make it a favorite. Favorites sit at the top and are saved in the robot profile.
 - **"Add as a timeline track"** button on a field row.
-- **`{}` button:** shows or hides the fields Brownout made itself (`/Brownout/...`) and the parts of structs and arrays.
-- **Badges** show each field's type and unit; colored dots show which open logs have it. **Numbered squares** show which panels it is in (the number and color match the panel's tab).
+- **Parts** (next to the search, lit by default): lists each part of a struct or array as its own field you can graph: a pose's x, y and rotation, each item of an array, and an array's length. Turn it off to list whole fields only, which makes a long list shorter.
+- **Badges** show each field's type and unit; colored dots show which open logs have it. **Numbered squares** show which panels it is in (the number matches the panel's tab).
 - **Point at a field** and the panels showing it light up, and in a graph its line is drawn bolder. **Point at a panel's tab** (or a chip under it) and its fields light up in the list.
-- **In panels** (next to the search): the list becomes a preview of what the panels show. One section per area of the grid, for the panel in front there (switch a tab and its section follows), each scrolling on its own. Panels that never show a field (Console & events, Log info) get no section, nor does Commands while it finds its list by itself. **Click a section's header** to minimize it to that line (with how many fields it holds), and again to bring it back; the others share the room, and it is remembered. Each field is drawn the way its panel draws it (a graph's line and axis, the 2D field's robot or camera) with its value at the cursor for every log; a pose shows x, y and its heading on one line. A field in two panels is in both sections. The search narrows the sections too. While it is on, the strips under the panels' tabs are hidden, and each section edits its panel instead: **+ Field** at the end of a section adds one (an empty Statistics panel has its field box there), a row's remove button takes it out, **L** / **R** switches a graph line's axis, and a row of the 2D field's robot, path or cameras opens Robot setup. Rows drag like the field list's: drop one on another section to add it there, on a row to swap that field, or on a row's top or bottom edge to put it just above or below (to reorder a panel). Click In panels again for the normal list and the strips; it is remembered.
+- **In panels** (next to the search): the list becomes a preview of what the panels show. One section per area of the grid, for the panel in front there (switch a tab and its section follows), each scrolling on its own. Panels that never show a field (Console & events, Log info) get no section, nor does Commands while it finds its list by itself. **Click a section's header** to minimize it to that line (with how many fields it holds), and again to bring it back; the others share the room, and it is remembered. Fields whose names end the same way (every motor's `Current (Amps)`) lead with what tells them apart, with the shared ending dimmed after it; when a whole box shares it, its header says it once ("each /Current (Amps)") and the rows drop it. A value line appears under a row once the cursor is placed. Each field is drawn the way its panel draws it (a graph's line and axis, the 2D field's robot or camera) with its value at the cursor for every log; a pose shows x, y and its heading on one line. A field in two panels is in both sections. The search narrows the sections too. While it is on, the strips under the panels' tabs are hidden, and each section edits its panel instead: **+ Field** at the end of a section adds one (an empty Statistics panel has its field box there), a row's remove button takes it out, **L** / **R** switches a graph line's axis, and a row of the 2D field's robot, path or cameras opens Robot setup. Rows drag like the field list's: drop one on another section to add it there, on a row to swap that field, or on a row's top or bottom edge to put it just above or below (to reorder a panel). Click In panels again for the normal list and the strips; it is remembered.
 - **Inspector** (bottom of the sidebar): the selected fields' values at the cursor, per log, with structs expanded. **Click a value to copy it** (in full, not rounded); click a field's name to copy the name.
 - **Width:** drag the sidebar's right edge to make it wider (remembered); double-click the edge for the default width.
 
@@ -228,8 +230,13 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 ## 7. Panels and the grid (the Panels view)
 
 - **Add panel** (header) adds any panel type. New panels open as tabs in the active group.
-- **Panel numbers:** each panel's tab starts with its number in a colored square, counted in reading order. The field list shows the same squares next to each field the panel shows.
-- **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup. While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
+- **Panel numbers:** each panel's tab starts with its number in an outlined square, counted in reading order. The field list shows the same squares next to each field the panel shows.
+- **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup.
+- **The strip is one row.** When a panel has more fields than fit, the last chip that fits is shortened (its name loses the start of its folder first), the rest are left out, and right after the last chip comes **+N more** (or **All fields** when only + Field is cut off). Click it to open the panel's **options view**, which covers the window like the video sync view:
+  - on the left, the panel itself, large and live, so every change shows at once;
+  - on the right, **every field on its own line**, with its full name, line, axis button and remove button (press **+ Field** and type to add one; to drag fields in, close the view and drop them on the panel), and the panel's own options where it has any (the 2D field's Display options);
+  - **Done**, **Esc** or a click outside closes it.
+- While the field list shows **In panels** the strips are hidden: the sections there list and edit the same fields.
 - **Arrange:** drag a panel's tab onto another panel's edge to split it, or onto its tabs to stack it. Drag the borders between panels to resize them.
 - **Maximize one panel:** the button at its top right (it shows on hover), **double-click its tab**, or **Ctrl+Enter**. The same again restores it. The timeline stays visible, and maximizing never marks a preset as changed.
 - **Copy a panel as a picture:** the picture button at its top right, or Ctrl+Shift+C for the active panel. **Shift-click** the button to save a PNG instead.
@@ -246,6 +253,7 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
   - **Match Replay:** video, field with cameras, controller, commands.
 
   They find their fields by what they are (battery voltage, robot pose, swerve states, ...), so they work on any team's logs and only add fields the log has. A panel whose field is missing says what to log;
+
 - the active preset shows in the menu button, with "(modified)" once you change the layout. Zoom and pan never count as a change;
 - **your own:** save (Ctrl+S updates the active one), rename, duplicate, delete, export (pick which) and import (on a name clash: overwrite, keep both or skip). The copy button next to a built-in applies it and saves a copy you can edit;
 - your own presets remember exact field names. Built-in ones look the fields up again in each log.
@@ -255,12 +263,14 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 Each panel below lists **what it is for**, **what it needs in the log** (and how robot code logs it), and **how to use it**.
 
 Two ways robot code gets data into a log, used in the "needs" lines:
+
 - **AdvantageKit:** `Logger.recordOutput("Some/Name", value)` writes a value; many things (battery, controllers, match time) are recorded automatically. AdvantageKit does not record NetworkTables.
 - **WPILib DataLogManager:** `DataLogManager.start()` records everything published to NetworkTables (anything put on SmartDashboard, `SmartDashboard.putData(...)`, PathPlanner and Limelight telemetry) under `NT:/...`, plus the console. `DriverStation.startDataLog(DataLogManager.getLog())` adds the Driver Station data and controllers.
 
 Any panel that lacks what it needs says so and how to log it, and Log info & health lists every recommended signal with a check or a cross.
 
 ### Line graph
+
 - **For:** any number over time, for one log or several: voltage, current, speeds, setpoint against measured.
 - **Needs:** any number fields (or on/off and state fields, drawn as lanes under the plot).
 - **Use:**
@@ -272,11 +282,13 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - the one-line legend strip above the plot opens the full legend with values at the cursor. Hover shows the time between the cursor and the pointer.
 
 ### Table
+
 - **For:** exact values: what a field changed to and when, or every chosen field's value at the cursor.
 - **Needs:** any fields.
 - **Use:** add fields with **+ Field** under its tab (or drag them in). **Changes** lists every change within the visible range (it updates when you stop moving); **Values at cursor** shows each field's value right now. One column per log.
 
 ### Console & events
+
 - **For:** what the robot printed, its alerts and warnings, and the events Brownout found, in time order.
 - **Needs:** console output: `DataLogManager.start()` captures it; AdvantageKit logs `RealOutputs/Console`. WPILib alerts are read too.
 - **Use:**
@@ -286,27 +298,25 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - click a line to go to that moment.
 
 ### 2D field
+
 - **For:** where the robot was: paths, autos, vision, several matches overlaid.
 - **Needs:** the robot pose as a `Pose2d`: AdvantageKit `Logger.recordOutput("Odometry/Robot", pose)`, or a pose published to NetworkTables with DataLogManager. Other positions (`Pose2d`, `Pose2d[]`, `Translation2d[]`) can be added as ghosts.
 - **Use:**
-  - **the field picture:** the real 2024 to 2026 fields, or your own from a WPILib or PathWeaver field JSON (Display menu); the season is picked in the toolbar;
+  - **the field picture:** the real 2024 to 2026 fields, or your own from a WPILib or PathWeaver field JSON (Display, Field); the season is picked in the toolbar or in Display;
   - **robots:** one per log, sized from the robot profile, bumpers in the alliance color, with a trail (the trail menu sets how long). The robot's parts from the robot editor turn with their logged angles;
   - **+ Field** under its tab adds other positions (a vision estimate, a setpoint), drawn as labeled ghosts;
-  - **zoom and pan:** the wheel zooms (also out past the field), a drag pans (also off the field), double-click or **Fit** shows the whole field again. The view never zooms or recenters by itself;
-  - **Display menu:**
-    - field picture and its brightness;
-    - the active path and the target pose (PathPlanner);
-    - AprilTags (welded or AndyMark map);
-    - cameras: lines to the tags each sees, a ghost where it thinks the robot is, and a readout of its error;
-    - tags-seen timeline tracks;
-    - **robot names**;
-    - **robot parts:** hide them all, or each part by name;
-    - normalize alliance (flip red runs onto the blue side so autos overlay);
-    - rotate 180 degrees (the red driver station's view);
-    - set up cameras; edit the robot; load or remove your own field picture;
+  - **zoom and pan:** the wheel zooms (also out past the field), a drag pans (also off the field), double-click or **Fit** shows the whole field again, centered, with the walls and driver stations of the field picture. The view never zooms or recenters by itself;
+  - **Display** opens all of the field's options in one click, in a full view like the video sync: the field large on the left, the options on the right (the field updates as you change them; Done or Esc closes it). Grouped:
+    - **Field:** the season, the field picture and its brightness, the tag map (welded or AndyMark), load or remove your own field picture;
+    - **Robot:** robot names; **robot parts** (hide them all, or each part by name); how long the trail is; **Edit the robot**;
+    - **Path:** the active path and the target pose (PathPlanner);
+    - **Vision:** AprilTags; cameras (lines to the tags each sees, a ghost where it thinks the robot is, and a readout of its error); tags-seen timeline tracks; **Set up cameras**;
+    - **View:** normalize alliance (flip red runs onto the blue side so autos overlay); rotate 180 degrees (the red driver station's view);
+    - **Fields:** everything the field shows, one per line (see Field boxes in section 6);
   - with "Let graphs and the field move time" on, Alt-hover over a trail previews that time and Alt-click goes there.
 
 ### Swerve drive
+
 - **For:** whether each module did what it was told: speed and angle, measured against the setpoint.
 - **Needs:** two `SwerveModuleState[]` fields, measured and setpoint: AdvantageKit `Logger.recordOutput("SwerveStates/Measured", states)` and `"SwerveStates/Setpoints"`. Names with Measured/States and Setpoint/Desired/Target are found by themselves; others are picked in Log info & health, Field names.
 - **Use:**
@@ -314,11 +324,20 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **module order** (the order of the four modules in your arrays) and **full-scale speed** are saved in the robot profile. If the arrows look swapped, change the order.
 
 ### Controller
+
 - **For:** what the driver pressed and how far the sticks moved, at the cursor.
 - **Needs:** AdvantageKit records controllers by itself. With DataLogManager call `DriverStation.startDataLog(DataLogManager.getLog())`.
-- **Use:** pick the Driver Station **port** (the number in `new CommandXboxController(0)`), and the layout: Xbox, PlayStation, or a numbered list for flight sticks and button boards (saved in the robot profile). One pad per log.
+- **Use:** pick the Driver Station **port** (the number in `new CommandXboxController(0)`). One pad per log, drawn the way the real controller looks from the front:
+  - **Xbox:** left stick high and D-pad low on the left, right stick low and A, B, X, Y (in their printed colors) high on the right, View and Menu in the middle, LB / RB on the shoulders and LT / RT above them;
+  - **PlayStation:** D-pad and the symbol buttons high, both sticks low side by side, the touchpad between Create and Options, the PS button between the sticks, L1 / R1 and L2 / R2 on top;
+  - **plain list:** numbered buttons and axis bars, for flight sticks and button boards.
+  - The bumpers curve round the controller's top corners, and each trigger is attached to the outer side below its bumper, clear of it. A pressed button, bumper or D-pad direction fills with the log's color, a trigger fills from its lower end as it is pulled, and a stick's cap moves the way the stick is pushed (with a line from the center) and fills while it is clicked in.
+  - **Callouts:** when the panel has room (one log, or the panel maximized), controls get a label beside the pad joined to it by a line, like a printed control chart. **Labels** in the toolbar picks which: **Used** (the default) labels only the controls pressed or moved somewhere in the log, plus any you named; **All** labels every control; **None** shows the drawing alone (to name a control the log never uses, switch to **All** first). Each label shows the control's name, or what it does once you name it, with its live value (trigger percent, stick x and y). A pressed control's label and line light up in the log's color.
+  - **Name what a button does:** double-click its label and type "Intake", "Shoot", "Climb up"; the label shows that name with the button under it. Names are saved in the robot profile, so every log of that robot shows them; empty puts the button name back. Robot setup, Robot tab, **Driver controller** shows how many are named, with Clear.
+  - **Layout** is **From its name** by default: the name the Driver Station reports picks the drawing ("Controller (Xbox ...)" and other XInput pads draw as Xbox, "Wireless Controller" and DualSense as PlayStation, anything else as the list). Pick Xbox, PlayStation or Plain list to set it by hand (here or in Robot setup, Robot tab); it is saved in the robot profile.
 
 ### Commands
+
 - **For:** what the robot code was doing: which commands ran, when, for how long and how often.
 - **Needs:** a record of the running commands. **You do not add fields to this panel**; it finds the record itself. One of these two in the robot code:
   - **WPILib with DataLogManager:** publish the scheduler and record NetworkTables:
@@ -336,8 +355,8 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **Name your commands** (`.withName("IntakeNote")`), or rows read `SequentialCommandGroup` and `FunctionalCommand`. The scheduler only lists top-level commands: a command inside a group shows as its group.
 - **Use:**
   - one row per command, one lane per log; each bar is one run. Hover for details; **click a bar to go to its start**;
-  - **what runs at the cursor stands out:** its row is tinted in the log's color with a bar at its left edge, its name is bold, its run is outlined, and it says how long the run has been going ("running 2.4 s"). Everything else is dimmed;
-  - **a command that just started flashes** its row for about three quarters of a second (of log time), so during playback you see which one went off;
+  - **what runs at the cursor stands out:** its row gets a faint tint in the log's color and a bar at its left edge, its name turns semibold, its run is outlined, and it says how long the run has been going ("running 2.4 s"). Everything else is dimmed;
+  - **a command that just started glows** in its name cell for about three quarters of a second (of log time), so during playback you see which one went off;
   - **click a command's name to go to its next run**, Shift+click for the one before. Hovering a row highlights it;
   - each command's total time and run count, when it is not running;
   - **Filter commands** in the toolbar keeps only the commands whose names contain what you type;
@@ -345,12 +364,14 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - the field box under its tab shows where the list comes from. Drop a text-list (`string[]`) field on it only for a log that keeps the list under another name; its clear button goes back to finding it automatically.
 
 ### Video
+
 - **For:** the match video, following the timeline. Also the left side of the Video review view.
 - **Needs:** a video file (MP4 with H.264, or WebM); nothing in the log.
 - **Use:** Choose video, then sync it once. Section 11 has the whole of it.
 - **Zoom in on the picture** like the 2D field: the wheel zooms around the pointer, drag to move it (also past the edges), and **Fit** or a double-click shows the whole picture again. The zoom is kept with the panel; it never changes by itself.
 
 ### Statistics
+
 - **For:** how one number was spread: typical, worst, how often.
 - **Needs:** one number field (the box under its tab).
 - **Use:**
@@ -359,6 +380,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - the min and max values jump to their moment.
 
 ### Power
+
 - **For:** what used the battery and what caused each brownout. It fills the bottom of the Power view, and section 2.1 walks through it.
 - **Needs:**
   - **battery voltage:** AdvantageKit logs `SystemStats/BatteryVoltage` by itself; otherwise log `RobotController.getBatteryVoltage()` each loop;
@@ -366,9 +388,10 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **PDH channel currents**, to tell mechanisms apart: AdvantageKit `PowerDistribution/ChannelCurrent`; otherwise log `PowerDistribution.getAllCurrents()` as a `double[]`;
   - **or motor currents:** each motor's supply current as a number, best in a folder per mechanism (`Subsystems/Elevator/SupplyCurrentAmps`), so **Suggest** groups them;
   - **the brownout flag**, for exact brownouts: AdvantageKit `SystemStats/BrownedOut`; otherwise log `RobotController.isBrownedOut()`.
-- **Use:** see section 2.1. **Subsystems** opens the subsystem editor; **Follow selection** limits the numbers to the Shift-selected time; **Brownout at** sets the threshold (6.75 V for a roboRIO 2 by default); the battery label starts a battery's history, and entries can be removed from it.
+- **Use:** see section 2.1. Energy per subsystem and per motor; double-click a motor to name it. **Subsystems** opens the subsystem editor; **Follow selection** limits the numbers to the Shift-selected time; **Brownout at** sets the threshold (6.75 V for a roboRIO 2 by default); the battery label starts a battery's history, and entries can be removed from it.
 
 ### Path analysis
+
 - **For:** how well each auto path was followed.
 - **Needs:** the robot pose, PathPlanner's **active path** and **target pose**. With AdvantageKit:
   ```java
@@ -379,11 +402,13 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 - **Use:** one row per path per log: the auto routine, start time, duration, error at the start, largest, typical (RMS) and final error, and the heading errors. **Error graph** opens the position and heading error over time.
 
 ### Compare matches
+
 - **For:** one table of numbers across every open log, to see which match was different.
 - **Needs:** nothing extra; each column fills in if the log has the data.
 - **Use:** see section 2.3. Click a value to go there; **+ Field** adds min, mean and max of any number over enabled, auto, teleop or the whole log; a button makes a log the reference.
 
 ### Log info & health
+
 - **For:** what is in a log and what it lacks.
 - **Use:**
   - the file, duration, records, era, loggers, event and match, alliance, auto routine, wall clock, where robot state was read from, first enable and auto start;
@@ -400,7 +425,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 ```
 +-------------------------------+-------------------------------+
 |  match video                  |  2D field                     |
-|  (Choose video, Sync, Log)    |  (Display menu, zoom)         |
+|  (Choose video, Sync, Log)    |  (Display, zoom)              |
 |                               |                               |
 +-------------------------------+-------------------------------+
 |  Moments to check: 0:58.0 teleop  Camera 0 was 1.10 m from... |
@@ -434,7 +459,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
 ## 10. Things Brownout works out for you
 
 - **Robot state and match info** (enabled, auto, teleop, event, match number, alliance) from whichever logger wrote the file: AdvantageKit, DataLogManager, the 2027 Driver Station.
-- **Fields by role:** battery voltage, total current, PDH channels, robot pose, swerve states, chassis speeds, the active path and target, loop time, CAN use and more. A wrong guess is corrected once (drop the right field on the field in Robot setup, or Log info & health, or Robot setup, Field names) and remembered for that robot.
+- **Fields by role:** battery voltage, total current, PDH channels, robot pose, swerve states, chassis speeds, the active path and target, loop time, CAN use and more. A wrong guess is corrected once (drop the right field on the field in Robot setup, or Log info & health, or Robot setup, Names) and remembered for that robot.
 - **Cameras** from field names (AdvantageKit's vision template, Limelight `botpose` arrays). Each camera gets fields for the tags it sees, how many, and its estimate error (`/Brownout/Vision/<camera>/...`).
 - **Commands, the controller, PathPlanner paths and the auto routine**, from their usual field names.
 - **Events:** brownouts, program restarts (not the normal start-up), loop overruns (naming the slowest part), errors, warnings (repeats grouped), alerts, connection losses.
@@ -459,7 +484,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
   - an empty video panel lists the same matches as buttons;
   - names like `Q120`, `Practice 12` or `IMG_0012` are never matched, so rename phone clips to something like `Q12.mp4`.
 
-**Syncing: the sync view** (opens after choosing a video, or Sync menu, "Open the sync view"):
+**Syncing: the sync view** (opens after choosing a video, or click **Sync** in the video panel; it reads **Synced**, lit, once the video is synced). All the video controls for syncing live here; the panel itself has none:
 
 - **Video controls of its own:** Play at 0.25x, 0.5x or 1x (Space); Left/Right one frame; Shift+Left/Right one second; comma and period five seconds; a box to type a video time; sound on or off (the start horn and the teleop bell help).
 - **Zoom in on the picture** (to read a robot's bumpers or the field lights): the wheel on the video zooms around the pointer, drag to move it, **Fit** or a double-click for the whole picture.
@@ -478,12 +503,15 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
   3. press "This frame is ...".
 
   Play the video and a white line on the log strip moves with it; robot speed should rise when the robot starts moving. **Apply** (Enter) saves; Esc cancels.
+
 - **A video that drifts** (its clock runs slow or fast, so the sync slips as the match goes on): pair a **second moment** late in the match (teleop end). The view says how far off the clock is ("runs 1.5% slow"), and Brownout plays the video faster or slower to match. Pairs that disagree by more than about 20% are refused as a mistake. "Clear pairs" starts over.
+- **Remove sync** (in the sync view, once a video is synced) forgets the sync and keeps the video.
 - Inside the sync view nothing moves the shared time until Apply, and the app's own shortcuts are paused.
 
 **After syncing**, the video follows the timeline, including the playback speed:
 
-- the frame buttons nudge the sync by one frame; the Sync menu also has quick "this frame is auto start, teleop start, the cursor" and "remove the sync";
+- **hover Synced** for the details (which log, where video 0:00 lands on the timeline, any clock correction); the panel shows only the video's own time under the picture;
+- to fine-tune or change the sync, click **Synced** to open the sync view again: it starts from the saved pairs;
 - dragging the timeline keeps the picture moving. With phone video (few keyframes) it updates several times a second rather than every frame;
 - the panel says when the video starts after, or ended before, the current moment.
 
@@ -494,10 +522,10 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 ```
 +-----------+----------------------------------+----------------------+
 | field     |   the 2D field                   | profile: My robot    |
-| list      |     [robot] ---- tag 12          | On the field | Robot |
-| (drag     |                                  | Cameras | Power ...  |
-|  from     |   drop a field here: what is it? | Robot pose  Pose2d   |
-|  here)    |                                  | [Odometry/Robot    ] |
+| list      |     [robot] ---- tag 12          | Field Robot Cameras..|
+| (drag     |                                  | 6 of 7 set           |
+|  from     |   drop a field here: what is it? | Robot                |
+|  here)    |                                  | Position     Robot   |
 +-----------+----------------------------------+----------------------+
 | timeline                                                            |
 +---------------------------------------------------------------------+
@@ -509,22 +537,27 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - a list of numbers: **the IDs of the tags a camera sees**. A Limelight `botpose` array sets a camera's estimate and its tags at once;
   - a number (an angle): **turns a part of the robot** (one of the parts, or a new bar at the center); radians, degrees or rotations are guessed from the name;
   - swerve module states (measured or setpoints) and chassis speeds.
-  The answer goes into the profile, so every log from this robot follows, and the field shows it at once. The first camera you drop keeps the cameras Brownout found by name.
-- **On the field** (tab): a field box for everything the field shows: the robot pose, path, target and vision estimate, swerve states and chassis speeds; each camera's estimate, tag IDs and tag positions, and **Add a camera** (drop any camera field on it to make a new camera); each part's angle, and **Add a turning part**. Drop on the box, or click it and type (see Field boxes in section 6).
-- **Profile** (top): which profile is shown; its menu makes a new one, duplicates, renames, exports, imports or deletes. It says which open logs use it, and warns when the profile names fields the open logs do not have.
-- **Robot** (tab): **size** with bumpers (no upper limit), **Edit the parts** (the robot editor, below), **swerve module order and full-scale speed**;
-- **Cameras** (tab): the camera editor, below;
+    The answer goes into the profile, so every log from this robot follows, and the field shows it at once. The first camera you drop keeps the cameras Brownout found by name.
+- **The field here is bare:** no field strip and no toolbar, because its fields are the lines on the right and its display options belong to the field panels. Wheel zooms and drag pans; **Fit** in its top right corner (or a double-click) shows the whole field again, centered.
+- **Field** (tab): everything the field shows, one line each: a label on the left and the field's own name on the right. Hover a line for the full name and the types it takes. It starts with a summary ("6 of 7 set, 2 cameras. Not set: Chassis speeds."), then groups:
+  - **Robot:** position, chassis speeds; **Path:** active path, target pose; **Swerve:** measured, setpoint;
+  - **Vision:** the combined estimate, then one folded line per camera showing which of its fields it logs (Estimate, IDs, Positions); click a camera to open its three fields. **Add a camera** takes any camera field and makes a new camera;
+  - **Turning parts:** each part's angle, and **Add a part**.
+    An empty line says "Not set" in a dashed box. Drop on a line, or click it and type (see Field boxes in section 6).
+- **Profile** (top): the profile's name is the menu that picks it, next to which open logs use it; the more button makes a new one, duplicates, renames, exports (to share it; profiles are saved on this computer), imports or deletes. It warns when the profile names fields the open logs do not have.
+- **Robot** (tab): one line per setting, in groups: **Size** with bumpers (no upper limit), **Appearance** (how many parts, and **Edit** for the robot editor, below), **Swerve** module order and full-scale speed. Hover a line for what it does;
+- **Cameras** (tab): the camera editor, below: each camera's name and color, then its Estimate, Tag IDs and Tag positions as one line each, like the Field tab, and where it is mounted;
 - **Power** (tab): the power subsystems, below;
-- **Field names** (tab): every field Brownout looks for by name, in folding groups (Power, Code and health, On the field), each a field box showing what it found. Drop or type the right field on a wrong guess; the clear button goes back to finding it by name;
-- **Logs** (tab): which profile each open log uses (chosen per log and remembered per file; otherwise the best match of field names, else the last one used; several profiles are fine, for a practice robot), and the **favorite fields**;
+- **Names** (tab): every field Brownout looks for by name, in folding groups (Power, Code and health, On the field), one line each showing what it found. Drop or type the right field on a wrong guess; the clear button goes back to finding it by name;
+- **Logs** (tab): one line per open log with its color, the profile it uses (chosen per log and remembered per file; otherwise the best match of field names, else the last one used; several profiles are fine, for a practice robot), and the **favorite fields**;
 - the **controller layout** is set in the Controller panel;
 - **power subsystems** (subsystem editor):
   - **Suggest** groups motor currents by folder (`Subsystems/Elevator/...` becomes Elevator), preferring supply over stator current;
   - assign PDH or PDP channels (each shows its peak current) or logged current fields (chips with + Field; a field moves from another subsystem);
-  - "Unassigned" is the total minus everything assigned;
+  - "Not assigned" is the total minus everything assigned; a channel named in the Power view shows its name on its chip;
   - fields that look like stator current get a warning;
 - **cameras** (camera editor): a name plus any of three field boxes (estimate, tag IDs, tag positions) and where it is mounted. "Copy the cameras found" turns the detected ones into an editable list;
-- **robot appearance** (robot editor, also from the field's Display menu):
+- **robot appearance** (robot editor, also from the field's Display options):
   - **parts:** rectangles, ellipses, pictures and SVGs (pictures up to 512 px, SVGs up to 300 kB, kept inside the profile); place them by typing or by dragging in the preview; order, opacity and color; up to 24 parts;
   - **turning with a logged angle:** link a part to a logged angle (radians, degrees or rotations, reversed, a zero offset);
   - **turn point:** choose its center, back end, front end, left side or right side, or **drag the round pivot marker**. When the pivot sits at the part's center, a plain drag moves the part and **Alt-drag** moves the pivot;
@@ -544,7 +577,8 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - per camera how often it saw a tag and where it was blind;
   - position and vision findings.
 
-  Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
+  It looks like the app: the same typeface (carried inside the page, which still fetches nothing), auto in light orange (striped) and teleop in light blue, as in the app, and red only for brownouts. Sections with no data are left out, and what the log lacks is listed. With several logs open it asks which one.
+
 - **CSV** (File menu, Ctrl+E): the active panel's fields over the selection, or the visible range, one column set per log.
 - **Panel pictures:** copy (Ctrl+Shift+C) or save a PNG (Shift-click the picture button).
 
@@ -557,7 +591,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
   - reopen the last session;
   - the **videos folder**;
   - brownout threshold (6.3 V roboRIO 1, 6.75 V roboRIO 2, or higher), season field, AprilTag map (built-in welded or AndyMark, or your own JSON).
-- **Appearance:** dark, light or high-contrast theme; the color of each log and of each robot mode.
+- **Appearance:** dark or high-contrast theme (Brownout has no light theme; if you had it set, it opens in dark). In both the interface is grey, so color means a log; a switched-on button is a light fill, and checkboxes and sliders are grey too; the color of each log and of each robot mode. Logs you had kept at the old default colors move to the new ones.
 - **Robot:** the robot profile (section 12).
 - **Keybinds:** every shortcut can be rebound. Click a key and press the new one; a key already in use moves to the new command, and the old one is unbound. Reset one or all.
 - **Demo logs.**
@@ -566,34 +600,34 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 
 ## 15. Keyboard shortcuts (defaults; all rebindable)
 
-| Key | Does |
-|---|---|
-| Space | Play / pause |
-| Left / Right | Step one loop cycle (20 ms) |
-| Shift+Left / Shift+Right | Jump 1 s |
-| `[` / `]` | Previous / next robot-mode change |
-| G | Go to a typed time |
-| B | Bookmark at the cursor |
-| Esc | Clear the selection and the cursor |
-| M | Zoom to the match |
-| F | Zoom to the whole log |
-| A / T / E / S | Zoom to auto / teleop / enabled / the selection |
-| = / - | Zoom in / out (time) |
-| Ctrl+Z / Ctrl+Shift+Z | Undo / redo |
-| Ctrl+O | Open logs |
-| Ctrl+S | Save the layout as a preset (updates the active one) |
-| Ctrl+E | Export CSV |
-| Ctrl+Shift+C | Copy the active panel as an image |
-| Ctrl+B | Show / hide the field sidebar |
-| Ctrl+T | Cycle the timeline height |
-| Ctrl+Enter | Maximize / restore the active panel |
-| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | Panels / Video review / Power / Robot setup |
-| P | Power view |
-| Ctrl+Shift+P | Potato mode |
-| Ctrl+Shift+N | New window on the same logs and time |
-| Ctrl+, | Settings |
-| ? | Guide, shortcuts and tips |
-| F1 | Open the guide |
+| Key                               | Does                                                 |
+| --------------------------------- | ---------------------------------------------------- |
+| Space                             | Play / pause                                         |
+| Left / Right                      | Step one loop cycle (20 ms)                          |
+| Shift+Left / Shift+Right          | Jump 1 s                                             |
+| `[` / `]`                         | Previous / next robot-mode change                    |
+| G                                 | Go to a typed time                                   |
+| B                                 | Bookmark at the cursor                               |
+| Esc                               | Clear the selection and the cursor                   |
+| M                                 | Zoom to the match                                    |
+| F                                 | Zoom to the whole log                                |
+| A / T / E / S                     | Zoom to auto / teleop / enabled / the selection      |
+| = / -                             | Zoom in / out (time)                                 |
+| Ctrl+Z / Ctrl+Shift+Z             | Undo / redo                                          |
+| Ctrl+O                            | Open logs                                            |
+| Ctrl+S                            | Save the layout as a preset (updates the active one) |
+| Ctrl+E                            | Export CSV                                           |
+| Ctrl+Shift+C                      | Copy the active panel as an image                    |
+| Ctrl+B                            | Show / hide the field sidebar                        |
+| Ctrl+T                            | Cycle the timeline height                            |
+| Ctrl+Enter                        | Maximize / restore the active panel                  |
+| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | Panels / Video review / Power / Robot setup          |
+| P                                 | Power view                                           |
+| Ctrl+Shift+P                      | Potato mode                                          |
+| Ctrl+Shift+N                      | New window on the same logs and time                 |
+| Ctrl+,                            | Settings                                             |
+| ?                                 | Guide, shortcuts and tips                            |
+| F1                                | Open the guide                                       |
 
 **Number boxes take math.** Anywhere you type a number (part sizes and positions, robot size, camera mounts, graph limits, thresholds, offsets, full-scale speed), you can type a calculation instead: `0.09448 * 360`, `(27 + 3) / 39.37`, `2^12`, `sqrt(2) / 2`, `pi / 4`. It works out when you press Enter or leave the box, and the box then shows the result. It knows `+ - * / % ^`, parentheses, `pi`, and `sqrt abs sin cos tan asin acos atan round floor ceil min max hypot atan2` (angles in radians). Text that is not a number is marked red and changes nothing; Esc puts the old value back. **The box remembers the math:** while its value is still what the math gave, the number is underlined with dots and its tooltip shows the math; click into the box and the math is back, ready to edit. It is remembered per box (this part's position, this robot's length) across restarts. Time boxes (the timeline's `t =` and zoom boxes, the sync view) keep their formats such as `1:30` and `500ms`, and take math in seconds too: `60 + 12.5`.
 
@@ -603,36 +637,36 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 
 ## 16. Mouse gestures that are easy to miss
 
-| Where | Gesture | Does |
-|---|---|---|
-| Overview strip | click its label (Match / Whole log) | switch what the timeline covers |
-| Overview strip | drag a grip / the middle | resize / move the visible window (snaps; Alt: none) |
-| Timeline lanes | press / drag | place / scrub the cursor (snaps; Alt: none) |
-| Timeline lanes | Shift-drag | select a range; drag its edge grips to adjust |
-| Timeline lanes | Alt-drag a log's lane | nudge that log's alignment |
-| Timeline | drag the time scale, or middle-drag | pan |
-| Timeline | double-click | show everything it covers |
-| Timeline | Alt-click a track label / "Bookmarks" | remove that track / all bookmarks |
-| Timeline | drag / double-click its top edge | resize / automatic height |
-| Header | click a log's dot / name | hide or show it / make it primary |
-| Field list | type a type, then Tab | filter by that type |
-| Field list | Ctrl-click / Shift-click / drag a folder | select some / a range / add a whole folder |
-| Field list | double-click a field | add it to the active panel |
-| Field list | drag / double-click its right edge | resize / default width |
-| Grid | double-click a tab | maximize / restore that panel |
-| Grid | drop fields on an empty spot | create the right panel for them |
-| Any panel | Shift-click the picture button | save a PNG instead of copying |
-| Graph | wheel / drag on an axis | zoom / pan that axis only |
-| Graph | double-click | back to auto-fit |
-| Graph | click the legend strip | open the full legend |
-| 2D field | wheel / drag / double-click | zoom / pan / fit (zoom out and pan past the field freely) |
-| Video (panel and sync view) | wheel / drag / double-click on the picture | zoom / pan / fit, like the 2D field |
-| Commands | click a run | go to where it started |
-| Console, Compare, Statistics, Power, Moments | click a line or value | go to that moment |
-| Robot editor | drag the round marker (Alt-drag when it sits at the part's center) | move the pivot |
-| Robot editor | wheel / drag empty space / double-click empty space | zoom / move the view / fit the robot |
-| Sync view | wheel on the video timeline | zoom down to single frames |
-| Sync view | Alt while picking on the log strip | no snapping to markers |
+| Where                                        | Gesture                                                            | Does                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------- |
+| Overview strip                               | click its label (Match / Whole log)                                | switch what the timeline covers                           |
+| Overview strip                               | drag a grip / the middle                                           | resize / move the visible window (snaps; Alt: none)       |
+| Timeline lanes                               | press / drag                                                       | place / scrub the cursor (snaps; Alt: none)               |
+| Timeline lanes                               | Shift-drag                                                         | select a range; drag its edge grips to adjust             |
+| Timeline lanes                               | Alt-drag a log's lane                                              | nudge that log's alignment                                |
+| Timeline                                     | drag the time scale, or middle-drag                                | pan                                                       |
+| Timeline                                     | double-click                                                       | show everything it covers                                 |
+| Timeline                                     | Alt-click a track label / "Bookmarks"                              | remove that track / all bookmarks                         |
+| Timeline                                     | drag / double-click its top edge                                   | resize / automatic height                                 |
+| Header                                       | click a log's dot / name                                           | hide or show it / make it primary                         |
+| Field list                                   | type a type, then Tab                                              | filter by that type                                       |
+| Field list                                   | Ctrl-click / Shift-click / drag a folder                           | select some / a range / add a whole folder                |
+| Field list                                   | double-click a field                                               | add it to the active panel                                |
+| Field list                                   | drag / double-click its right edge                                 | resize / default width                                    |
+| Grid                                         | double-click a tab                                                 | maximize / restore that panel                             |
+| Grid                                         | drop fields on an empty spot                                       | create the right panel for them                           |
+| Any panel                                    | Shift-click the picture button                                     | save a PNG instead of copying                             |
+| Graph                                        | wheel / drag on an axis                                            | zoom / pan that axis only                                 |
+| Graph                                        | double-click                                                       | back to auto-fit                                          |
+| Graph                                        | click the legend strip                                             | open the full legend                                      |
+| 2D field                                     | wheel / drag / double-click                                        | zoom / pan / fit (zoom out and pan past the field freely) |
+| Video (panel and sync view)                  | wheel / drag / double-click on the picture                         | zoom / pan / fit, like the 2D field                       |
+| Commands                                     | click a run                                                        | go to where it started                                    |
+| Console, Compare, Statistics, Power, Moments | click a line or value                                              | go to that moment                                         |
+| Robot editor                                 | drag the round marker (Alt-drag when it sits at the part's center) | move the pivot                                            |
+| Robot editor                                 | wheel / drag empty space / double-click empty space                | zoom / move the view / fit the robot                      |
+| Sync view                                    | wheel on the video timeline                                        | zoom down to single frames                                |
+| Sync view                                    | Alt while picking on the log strip                                 | no snapping to markers                                    |
 
 ## 17. Where things are stored
 
@@ -648,6 +682,7 @@ On this computer only (nothing is sent anywhere):
   - declined video offers.
 
   A robot profile export is the way to move a setup to another computer.
+
 - **The app's data folder:** custom field pictures, and the chosen videos folder.
 - With several windows open, only the first one saves the layout and the session (section 9).
 - Logs and videos stay where they are; Brownout remembers their paths. If a video moves, the panel asks for it again and keeps the sync.

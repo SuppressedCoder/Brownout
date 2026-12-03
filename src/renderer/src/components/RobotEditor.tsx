@@ -378,7 +378,7 @@ export function RobotEditor({ profileId }: { profileId: string }) {
       }
       ctx.restore();
       ctx.fillStyle = pal.fg2;
-      ctx.font = '11px sans-serif';
+      ctx.font = '11px "Inter Variable", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
       ctx.fillText('Front', Math.min(width - 24, Math.max(24, cx)), 6);

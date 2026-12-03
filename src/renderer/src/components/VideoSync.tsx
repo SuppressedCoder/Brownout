@@ -366,6 +366,20 @@ function VideoSync({ log }: { log: LogEntry }) {
             {entry?.name ?? 'No video'} with <b style={{ color: log.color }}>{log.name}</b>
           </span>
           <span className="toolbar-spacer" />
+          {entry && entry.logMinusVideo !== null && (
+            <button
+              className="btn"
+              onClick={() => {
+                setVideoSync(log.fileName, null);
+                toast('Sync removed. Pair a moment again whenever you like.');
+                close();
+              }}
+              title="Forget the saved sync. The video stays; sync it again here."
+              data-testid="video-sync-remove"
+            >
+              Remove sync
+            </button>
+          )}
           <button className="btn" onClick={close} data-testid="video-sync-cancel">
             Cancel
           </button>
@@ -824,7 +838,7 @@ function VideoTimeline({ store, onPick }: { store: Store<SyncState>; onPick: (t:
         }
       }
       // paired frames
-      ctx.font = '10px sans-serif';
+      ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       for (const p of s.pairs) {
@@ -849,7 +863,7 @@ function VideoTimeline({ store, onPick }: { store: Store<SyncState>; onPick: (t:
       drawRuler(ctx, x0, x1, plotBot, a, b, tickLabel);
       if (pxPerFrame < 3 && s.duration) {
         ctx.fillStyle = pal.fg2;
-        ctx.font = '10px sans-serif';
+        ctx.font = '10px "Inter Variable", sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
         ctx.fillText('wheel to zoom in to single frames', x1 - 4, 2);
@@ -987,13 +1001,13 @@ function LogStrip({
           }
         }
         ctx.fillStyle = pal.fg2;
-        ctx.font = '10px sans-serif';
+        ctx.font = '10px "Inter Variable", sans-serif';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'top';
         ctx.fillText(`robot speed, 0 to ${max.toFixed(1)} m/s`, x1 - 4, top + 3);
       }
       // markers, labeled at the top (staggered so neighbors don't overlap)
-      ctx.font = '10px sans-serif';
+      ctx.font = '10px "Inter Variable", sans-serif';
       ctx.textBaseline = 'top';
       let lastLabelEnd = -Infinity;
       let row = 0;

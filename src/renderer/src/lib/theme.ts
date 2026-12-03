@@ -7,16 +7,18 @@ import { withAlpha, type Tone } from './colors';
 
 export interface Palette {
   id: ThemeId;
-  dark: boolean;
   bg: string;
   bg2: string;
   bg3: string;
   line: string;
   fg: string;
   fg2: string;
-  /** Maximum-contrast text (white on dark themes, black on light). */
+  /** Maximum-contrast text (white). */
   strong: string;
+  /** Interface accent (focus, lit controls, drop targets). Neutral, so color on screen always means data. */
   accent: string;
+  /** Text on an accent-filled control. */
+  onAccent: string;
   activeBg: string;
   hoverBg: string;
   warn: string;
@@ -44,7 +46,6 @@ export interface Palette {
 const PALETTES: Record<ThemeId, Palette> = {
   dark: {
     id: 'dark',
-    dark: true,
     bg: '#15171c',
     bg2: '#1b1e25',
     bg3: '#23262e',
@@ -52,8 +53,9 @@ const PALETTES: Record<ThemeId, Palette> = {
     fg: '#e8eaed',
     fg2: '#9aa0a6',
     strong: '#ffffff',
-    accent: '#4f9ef7',
-    activeBg: '#2b4a75',
+    accent: '#d5dbe3',
+    onAccent: '#15171c',
+    activeBg: '#3a404b',
     hoverBg: 'rgba(255,255,255,0.06)',
     warn: '#edc948',
     err: '#e15759',
@@ -73,40 +75,8 @@ const PALETTES: Record<ThemeId, Palette> = {
     fieldGrid: 'rgba(255,255,255,0.06)',
     modeAlpha: 0.13,
   },
-  light: {
-    id: 'light',
-    dark: false,
-    bg: '#ffffff',
-    bg2: '#f1f3f6',
-    bg3: '#e4e8ee',
-    line: '#c9cfd8',
-    fg: '#1c2026',
-    fg2: '#5a6370',
-    strong: '#000000',
-    accent: '#1b6fd1',
-    activeBg: '#cfe2fb',
-    hoverBg: 'rgba(0,0,0,0.06)',
-    warn: '#a87900',
-    err: '#c6303a',
-    ok: '#2f7d32',
-    errText: '#b3202a',
-    warnText: '#8a6300',
-    plotBg: '#f7f8fa',
-    grid: 'rgba(0,0,0,0.09)',
-    rowBg: 'rgba(0,0,0,0.04)',
-    selection: 'rgba(0,0,0,0.08)',
-    cursor: '#000000',
-    hoverCursor: 'rgba(0,0,0,0.45)',
-    legendBg: 'rgba(255,255,255,0.9)',
-    onBand: 'rgba(0,0,0,0.82)',
-    fieldBg: '#dfe4ea',
-    fieldLine: 'rgba(0,0,0,0.45)',
-    fieldGrid: 'rgba(0,0,0,0.07)',
-    modeAlpha: 0.2,
-  },
   contrast: {
     id: 'contrast',
-    dark: true,
     bg: '#000000',
     bg2: '#0c0c0c',
     bg3: '#1c1c1c',
@@ -114,8 +84,9 @@ const PALETTES: Record<ThemeId, Palette> = {
     fg: '#ffffff',
     fg2: '#d6d6d6',
     strong: '#ffffff',
-    accent: '#7cc0ff',
-    activeBg: '#0f4f8f',
+    accent: '#ffffff',
+    onAccent: '#000000',
+    activeBg: '#3d3d3d',
     hoverBg: 'rgba(255,255,255,0.14)',
     warn: '#ffe14d',
     err: '#ff6b6b',
@@ -139,7 +110,6 @@ const PALETTES: Record<ThemeId, Palette> = {
 
 export const THEME_LABELS: [ThemeId, string][] = [
   ['dark', 'Dark'],
-  ['light', 'Light'],
   ['contrast', 'High contrast'],
 ];
 
@@ -159,32 +129,66 @@ export function modeFill(mode: string): string {
   return withAlpha(modeSolid(mode), mode === 'estop' ? p.modeAlpha * 2.2 : mode === 'disabled' ? p.modeAlpha * 0.7 : p.modeAlpha);
 }
 
+/**
+ * Each kind of event has a color of its own, so a glance at the timeline tells a brownout from an
+ * error, a warning, an alert, a loop overrun or a lost connection. Red stays the brownout's.
+ */
+export function eventColor(kind: string): string {
+  switch (kind) {
+    case 'brownout':
+      return '#ef4c4c';
+    case 'error':
+      return '#ff8a3d';
+    case 'warning':
+      return '#f2c94c';
+    case 'alert':
+      return '#f06cae';
+    case 'overrun':
+      return '#3ec7b0';
+    case 'disconnect':
+      return '#a78bfa';
+    case 'vision':
+      return '#5fa8ff';
+    default:
+      return T().fg2;
+  }
+}
+
+/** The printed colors of an Xbox pad's face letters (A green, B red, X blue, Y yellow), so the drawing looks like the pad. */
+export function xboxLetterColor(letter: string): string {
+  switch (letter) {
+    case 'A':
+      return '#6cc04a';
+    case 'B':
+      return '#e5534b';
+    case 'X':
+      return '#4f9be8';
+    default:
+      return '#f0c419';
+  }
+}
+
 export function toneColor(tone: Tone): string {
   const p = T();
   switch (tone) {
+    case 'muted':
+      return p.fg2;
     case 'err':
       return p.err;
     case 'warn':
       return p.warn;
     case 'orange':
-      return p.dark ? '#f28e2b' : '#c9670a';
+      return '#f28e2b';
     case 'pink':
-      return p.dark ? '#ff9da7' : '#c2417a';
+      return '#ff9da7';
     case 'purple':
-      return p.dark ? '#c39bd3' : '#7b4a94';
+      return '#c39bd3';
   }
 }
 
 export function severityColor(sev: string): string {
   const p = T();
   return sev === 'error' ? p.err : sev === 'warning' ? p.warn : p.fg2;
-}
-
-/** The colors panels are marked with, by number (tabs, the field list); see lib/panelLinks.ts. */
-const PANEL_COLORS_DARK = ['#4f9ef7', '#59c27a', '#f28e2b', '#b07aa1', '#edc948', '#76b7b2', '#ff9da7', '#9c9ede'];
-const PANEL_COLORS_LIGHT = ['#1b6fd1', '#2f8a4a', '#c9670a', '#8a4f7d', '#a87900', '#2f7f79', '#c2417a', '#5a5fc0'];
-export function panelColors(): string[] {
-  return T().dark ? PANEL_COLORS_DARK : PANEL_COLORS_LIGHT;
 }
 
 export function applyTheme(): void {
@@ -207,10 +211,11 @@ export function applyTheme(): void {
   set('--err-text', p.errText);
   set('--warn-text', p.warnText);
   set('--accent-soft', withAlpha(p.accent, 0.2));
-  panelColors().forEach((c, i) => set(`--panel-${i + 1}`, c));
-  set('--on-panel', p.dark ? 'rgba(0,0,0,0.85)' : '#ffffff');
+  set('--on-accent', p.onAccent);
+  set('--lit', p.accent);
+  set('--on-lit', p.onAccent);
   root.dataset.theme = p.id;
-  root.style.colorScheme = p.dark ? 'dark' : 'light';
+  root.style.colorScheme = 'dark';
 }
 
 let last = '';

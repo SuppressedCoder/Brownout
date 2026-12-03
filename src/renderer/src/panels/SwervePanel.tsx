@@ -360,7 +360,7 @@ function drawSwerve(dc: DrawContext, id: string) {
     // caption
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.font = '11px sans-serif';
+    ctx.font = '11px "Inter Variable", sans-serif';
     ctx.fillStyle = log.color;
     const capY =
       cy + bodyH / 2 + arm + 6 > Math.floor(n / cols) * cellH + cellH - textH ? Math.floor(n / cols) * cellH + cellH - textH : cy + bodyH / 2 + arm + 6;
@@ -378,7 +378,7 @@ function drawSwerve(dc: DrawContext, id: string) {
   });
 
   // key
-  ctx.font = '10px sans-serif';
+  ctx.font = '10px "Inter Variable", sans-serif';
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
   ctx.fillStyle = pal.fg2;

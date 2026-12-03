@@ -73,6 +73,8 @@ export interface UiState {
   setupTab: 'field' | 'robot' | 'cameras' | 'power' | 'names' | 'logs';
   /** The video sync view is open, for this log id. */
   videoSyncFor: string | null;
+  /** A panel's options sheet is open (its fields as a list and its display options), for this panel id. */
+  panelSheetFor: string | null;
 }
 
 export const uiStore = createStore<UiState>({
@@ -91,6 +93,7 @@ export const uiStore = createStore<UiState>({
   setupProfile: null,
   setupTab: 'field',
   videoSyncFor: null,
+  panelSheetFor: null,
 });
 
 function push(d: Dialog): void {
