@@ -1116,6 +1116,27 @@ async function main() {
       removed && (await seriesOf(gid)).includes('/Intake/SupplyCurrentAmps'),
       (await seriesOf(gid)).join(','),
     );
+    {
+      // names that end the same way lead with what tells them apart: a box says the shared ending once
+      const saved = await state<unknown[]>(page, `s.panelStore.get().panels[${JSON.stringify(gid)}].series`);
+      const P = 'NT:/SmartDashboard/Subsystems/';
+      const fake = ['Intake/Floor Motor', 'Shooter/Left Motor', 'Kicker/Motor'].map((x) => `${P}${x}/Current (Amps)`);
+      const setSeries = (series: unknown) =>
+        page.evaluate(
+          `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(gid)}]: { ...st.panels[${JSON.stringify(gid)}], series: ${JSON.stringify(series)} } } })); })()`,
+        );
+      await setSeries(fake.map((key) => ({ key, axis: 'left' })));
+      await page.waitForTimeout(300);
+      const head = await sec.locator('[data-testid=folder-tail]').allInnerTexts();
+      const rowText = await sec.locator('[data-testid=ip-row] .ip-key').allInnerTexts();
+      check(
+        'In panels: rows that end the same way show what tells them apart, and the box names the shared ending once',
+        head.join() === 'each /Current (Amps)' && rowText.some((t) => t.includes('Floor Motor')) && rowText.every((t) => !t.includes('Current (Amps)')),
+        `${head.join()} | ${rowText.join(' | ')}`,
+      );
+      await setSeries(saved);
+      await page.waitForTimeout(200);
+    }
     // two rows both in view (a short section can't scroll while a test drags)
     const [k0, k1] = await sec
       .locator('[data-testid=ip-row]')

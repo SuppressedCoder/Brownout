@@ -3996,6 +3996,36 @@ input[type='range'] {
   gap: 4px;
   min-width: 0;
 }
+/* no cursor yet: no value line, rather than a lone dot under the name */
+.ip-val:has(.ip-num:empty) {
+  display: none;
+}
+/* a row whose name ends like its neighbours': its own part first, the shared ending after it,
+   dimmed and the first to be cut short */
+.ip-name {
+  flex: 1 1 auto;
+}
+.ip-name > .fkey {
+  flex: 0 1 auto;
+}
+.ip-tail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg2);
+}
+.search-folder .folder-tail {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  color: var(--fg2);
+  margin-left: 6px;
+}
 .ip-val .dot,
 .ip-style .dot {
   width: 7px;

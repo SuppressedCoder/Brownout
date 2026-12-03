@@ -1,4 +1,4 @@
-import { groupByFolder, groupFields, FOLDER_MERGE_MAX, type FolderGroup } from './folders';
+import { groupByFolder, groupFields, splitSharedTail, FOLDER_MERGE_MAX, type FolderGroup } from './folders';
 import { roleTypes, ROLE_GROUPS, ROLE_LABELS } from './roles';
 import { describe, it, expect } from 'vitest';
 import { WpilogWriter } from './wpilog/writer';
@@ -495,6 +495,38 @@ describe('groupByFolder', () => {
     expect(show(groupByFolder(k('/D/M1/b', '/X/y', '/D/M0/a'), { sort: false }))).toEqual([
       ['/D/', ['M1/b', 'M0/a']],
       ['/X/', ['y']],
+    ]);
+  });
+});
+
+describe('names that end the same way', () => {
+  it('moves the shared ending behind what tells the names apart', () => {
+    expect(splitSharedTail(['Intake/Floor Motor/Current (Amps)', 'Shooter/Left Motor/Current (Amps)'])).toEqual([
+      { head: 'Intake/Floor Motor', tail: 'Current (Amps)' },
+      { head: 'Shooter/Left Motor', tail: 'Current (Amps)' },
+    ]);
+    // a longer shared ending, as long as each name keeps a segment of its own
+    expect(splitSharedTail(['A/Motor/Current', 'B/Motor/Current'])).toEqual([
+      { head: 'A', tail: 'Motor/Current' },
+      { head: 'B', tail: 'Motor/Current' },
+    ]);
+  });
+  it('leaves names alone when nothing is shared, or a name would be left with nothing', () => {
+    expect(splitSharedTail(['Speed', 'Angle'])).toEqual([
+      { head: 'Speed', tail: '' },
+      { head: 'Angle', tail: '' },
+    ]);
+    expect(splitSharedTail(['Current', 'Left/Current'])).toEqual([
+      { head: 'Current', tail: '' },
+      { head: 'Left/Current', tail: '' },
+    ]);
+    expect(splitSharedTail(['Left/Current'])).toEqual([{ head: 'Left/Current', tail: '' }]);
+  });
+  it('splits only the names that share an ending with another', () => {
+    expect(splitSharedTail(['/Elevator/SupplyCurrentAmps', '/Intake/SupplyCurrentAmps', '/PowerDistribution/TotalCurrent'])).toEqual([
+      { head: '/Elevator', tail: 'SupplyCurrentAmps' },
+      { head: '/Intake', tail: 'SupplyCurrentAmps' },
+      { head: '/PowerDistribution/TotalCurrent', tail: '' },
     ]);
   });
 });
