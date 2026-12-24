@@ -170,8 +170,34 @@ describe('robot state and analysis', () => {
     const mi = computeMatchInfo(log);
     expect(mi.eventName).toBe('NYROC');
     expect(mi.alliance).toBe('blue');
-    expect(mi.station).toBe(2);
+    expect(mi.station).toBe(1);
     expect(detectEra(log)).toBe('2026');
+  });
+
+  // The numbers are WPILib's AllianceStationID (hal/.../AllianceStationID.java), which AdvantageKit logs as is
+  it.each([
+    [0, undefined, undefined],
+    [1, 'red', 1],
+    [2, 'red', 2],
+    [3, 'red', 3],
+    [4, 'blue', 1],
+    [5, 'blue', 2],
+    [6, 'blue', 3],
+  ])('reads AllianceStation %i as %s %s', (id, alliance, station) => {
+    const w = new WpilogWriter();
+    const st = w.start('/DriverStation/AllianceStation', 'int64');
+    w.int64(st, 0, id);
+    const mi = computeMatchInfo(new LogData(w.toBytes()));
+    expect([mi.alliance, mi.station]).toEqual([alliance, station]);
+  });
+
+  it('keeps the known station when the Driver Station drops before the log ends', () => {
+    const w = new WpilogWriter();
+    const st = w.start('/DriverStation/AllianceStation', 'int64');
+    w.int64(st, 0, 0);
+    w.int64(st, 1_000_000, 3);
+    w.int64(st, 9_000_000, 0);
+    expect(computeMatchInfo(new LogData(w.toBytes()))).toMatchObject({ alliance: 'red', station: 3 });
   });
 
   it('computes alignment offsets', () => {
