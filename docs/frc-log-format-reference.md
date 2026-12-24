@@ -207,6 +207,7 @@ Adapted from AdvantageScope `src/shared/log/RobotState.ts` [verified]. Pick the 
 - `*FMSControlData` (number): enabled = bit 0; auto = bit 1; test = bit 2.
 - `*ControlWord` stored as a number (the FIRST DS log): enabled = bit 0; mode = bits 1–2, where 1 = auto, 3 = utility, and presumably 2 = teleop. This DS-side numeric layout is **different** from the robot-side `ControlWord` struct in §1.7.
 - `*RobotMode` (string): `autonomous`, `utility`, or `test`.
+- `*DriverStation/AllianceStation` (number, AdvantageKit): WPILib's `AllianceStationID`. 0 = unknown, 1–3 = Red 1–3, 4–6 = Blue 1–3 [verified, `AllianceStationID.java` and AdvantageScope `RobotState.ts`].
 - NI DS flags are active-low in the file, and `DSDisabled` / `DSTeleop` need inversion to mean enabled / auto.
 
 ---

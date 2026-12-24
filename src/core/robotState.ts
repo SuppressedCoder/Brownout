@@ -245,7 +245,7 @@ export function modeAt(ranges: ModeRange[], t: number): ModeRange | undefined {
 
 export function computeMatchInfo(log: LogData): MatchInfo {
   const info: MatchInfo = {};
-  const lastValue = (keys: string[]): unknown => {
+  const lastValue = (keys: string[], unset: (v: unknown) => boolean = () => false): unknown => {
     const k = firstPresent(log, keys);
     if (!k) return undefined;
     const s = log.series(k);
@@ -253,7 +253,7 @@ export function computeMatchInfo(log: LogData): MatchInfo {
     // last non-empty
     for (let i = s.t.length - 1; i >= 0; i--) {
       const v = s.v[i];
-      if (v !== '' && v !== undefined && v !== null) return v;
+      if (v !== '' && v !== undefined && v !== null && !unset(v)) return v;
     }
     return undefined;
   };
@@ -263,7 +263,8 @@ export function computeMatchInfo(log: LogData): MatchInfo {
   if (mt !== undefined) info.matchType = matchTypeName(mt);
   const mn = lastValue(MATCH_NUMBER_KEYS);
   if (mn !== undefined && Number.isFinite(asNumber(mn))) info.matchNumber = asNumber(mn);
-  const st = lastValue(ALLIANCE_STATION_KEYS);
+  // unknown until the Driver Station connects, and again if it drops: use the last station that was known
+  const st = lastValue(ALLIANCE_STATION_KEYS, (v) => v === 0 || String(v).toLowerCase() === 'unknown');
   if (st !== undefined) {
     const s = typeof st === 'string' ? st : String(st);
     const n = asNumber(st);
@@ -273,10 +274,10 @@ export function computeMatchInfo(log: LogData): MatchInfo {
       else if (l.includes('blue')) info.alliance = 'blue';
       const m = s.match(/(\d)/);
       if (m) info.station = Number(m[1]);
-    } else if (Number.isFinite(n)) {
-      // HAL AllianceStationID: 0-2 red 1-3, 3-5 blue 1-3 (AdvantageKit logs the enum ordinal)
-      info.alliance = n <= 2 ? 'red' : 'blue';
-      info.station = (n % 3) + 1;
+    } else if (n >= 1 && n <= 6) {
+      // WPILib's AllianceStationID, logged by AdvantageKit as its number: 0 unknown, 1-3 red 1-3, 4-6 blue 1-3
+      info.alliance = n <= 3 ? 'red' : 'blue';
+      info.station = ((n - 1) % 3) + 1;
     }
   } else {
     const red = lastValue(IS_RED_KEYS);

@@ -258,7 +258,8 @@ function makeLog(m: MatchSpec): Uint8Array {
   w.string(E.eventName, us(T0), m.event);
   w.int64(E.matchType, us(T0), 2);
   w.int64(E.matchNumber, us(T0), m.matchNumber);
-  w.int64(E.station, us(T0), (m.alliance === 'red' ? 0 : 3) + (m.station - 1));
+  // WPILib's AllianceStationID: 0 unknown, 1-3 red 1-3, 4-6 blue 1-3
+  w.int64(E.station, us(T0), (m.alliance === 'red' ? 0 : 3) + m.station);
   w.boolean(E.fms, us(T0), true);
   w.boolean(E.dsAttached, us(T0), true);
   w.stringArray(E.autoOptions, us(T0), ['4 Piece Center', '3 Piece Left', 'Do Nothing']);
