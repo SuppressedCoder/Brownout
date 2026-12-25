@@ -153,6 +153,7 @@ export function App() {
   // Narrow window: the sidebar gets out of the way (it can be reopened and then overlays the grid)
   useEffect(() => {
     let wasNarrow = window.innerWidth < NARROW;
+    if (wasNarrow) sessionStore.set({ sidebarOpen: false });
     const onResize = () => {
       const narrow = window.innerWidth < NARROW;
       if (narrow && !wasNarrow) sessionStore.set({ sidebarOpen: false });

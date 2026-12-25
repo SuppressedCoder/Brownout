@@ -24,7 +24,9 @@ import { findingsOf } from '../lib/matchFindings';
 import { keyHint } from '../lib/keybinds';
 import { Icon } from './Icon';
 
-const LEFT = 128;
+const WIDE_LEFT = 128;
+/** Room for the match names; less of it on a phone-sized window. */
+const leftOf = (width: number) => (width < 480 ? 88 : WIDE_LEFT);
 const RIGHT = 20;
 const TOP = 24;
 const AXIS = 24;
@@ -63,7 +65,7 @@ function voltageColumns(log: LogEntry, t0: number, t1: number, w: number): Float
 }
 
 /** As last drawn, for the UI test. */
-const drawn = { bounds: [0, 1] as [number, number], x0: LEFT, x1: LEFT + 1, badges: [] as { t: number; title: string }[] };
+const drawn = { bounds: [0, 1] as [number, number], x0: WIDE_LEFT, x1: WIDE_LEFT + 1, badges: [] as { t: number; title: string }[] };
 export const timelinePage = () => drawn;
 
 function draw(dc: DrawContext) {
@@ -72,6 +74,7 @@ function draw(dc: DrawContext) {
   const logs = shown(sessionStore.get().logs);
   const time = timeStore.get();
   const [t0, t1] = timeBounds();
+  const LEFT = leftOf(width);
   const x0 = LEFT;
   const x1 = Math.max(LEFT + 10, width - RIGHT);
   const w = Math.max(1, Math.floor(x1 - x0));
@@ -85,14 +88,16 @@ function draw(dc: DrawContext) {
   ctx.textAlign = 'left';
   ctx.font = '11px "Inter Variable", sans-serif';
   ctx.fillStyle = pal.fg2;
-  fillTextMid(ctx, 'Battery voltage', 38, 12);
+  // on a phone-sized window the badges need the whole row
+  const roomy = LEFT === WIDE_LEFT;
+  if (roomy) fillTextMid(ctx, 'Battery voltage', 38, 12);
   // the phases, named once above the lanes
   const seen = new Set<string>();
   for (const r of logs[0]?.robotState.ranges ?? []) {
     const name = r.mode === 'auto' ? 'Auto' : r.mode === 'teleop' ? 'Teleop' : '';
     const a = xOf(r.start + logs[0].offset);
     const b = xOf(r.end + logs[0].offset);
-    if (!name || seen.has(name) || b - a < ctx.measureText(name).width + 6) continue;
+    if (!roomy || !name || seen.has(name) || b - a < ctx.measureText(name).width + 6) continue;
     seen.add(name);
     fillTextMid(ctx, name, Math.max(x0, a) + 3, 12);
   }
@@ -161,7 +166,7 @@ function draw(dc: DrawContext) {
   // the times under the lanes; the one the cursor's own time covers steps aside
   ctx.font = '11px "Inter Variable", sans-serif';
   ctx.textAlign = 'center';
-  for (const t of timeTicks(t0, t1, x1 - x0)) {
+  for (const t of timeTicks(t0, t1, roomy ? x1 - x0 : (x1 - x0) * 2)) {
     const x = xOf(t);
     if (x < x0 + 8 || x > x1 - 8) continue;
     ctx.strokeStyle = pal.line;
@@ -236,6 +241,7 @@ export function PageTimeline() {
     const timeAt = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       const x = e.clientX - r.left;
+      const LEFT = leftOf(r.width);
       const [t0, t1] = timeBounds();
       const f = (x - LEFT) / Math.max(1, r.width - LEFT - RIGHT);
       return { x, inside: f >= 0 && f <= 1, t: t0 + Math.min(1, Math.max(0, f)) * (t1 - t0) };
@@ -243,7 +249,7 @@ export function PageTimeline() {
     let dragging = false;
     const down = (e: PointerEvent) => {
       const p = timeAt(e);
-      if (e.button !== 0 || p.x < LEFT - 6) return;
+      if (e.button !== 0 || p.x < leftOf(el.clientWidth) - 6) return;
       dragging = true;
       el.setPointerCapture(e.pointerId);
       setPlaying(false);
@@ -273,6 +279,7 @@ export function PageTimeline() {
 
   const visible = shown(logs);
   const [t0, t1] = timeBounds();
+  const LEFT = leftOf(width);
   const plot = Math.max(1, width - LEFT - RIGHT);
   // findings that would overlap share a badge: the most important one shows, its tooltip names them all
   const badges: Badge[] = [];

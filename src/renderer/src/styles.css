@@ -4902,3 +4902,85 @@ button.bar-row:not(:disabled):hover .bar-name {
     transition: none;
   }
 }
+
+/* a phone-sized window: the pages stack instead of clipping */
+@media (max-width: 700px) {
+  .page {
+    padding: 16px 16px 12px;
+  }
+  .page-head h1 {
+    font-size: 21px;
+  }
+  .page-actions {
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .page-actions .page-btn {
+    padding: 0 9px;
+  }
+  .page .sec-head {
+    flex-wrap: wrap;
+  }
+  .page .sec-head h2 {
+    white-space: nowrap;
+  }
+  .happening {
+    grid-template-columns: 26px 44px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'icon time tag open'
+      '. text text text'
+      '. chart chart chart';
+    height: auto;
+    gap: 8px 12px;
+    padding: 12px 0;
+  }
+  .happening > .finding-icon {
+    grid-area: icon;
+  }
+  .happening > .finding-time {
+    grid-area: time;
+  }
+  .happening > .log-tag {
+    grid-area: tag;
+  }
+  .happening > .finding-text {
+    grid-area: text;
+  }
+  .happening > .finding-chart {
+    grid-area: chart;
+  }
+  .happening > .page-btn {
+    grid-area: open;
+    padding: 0 10px;
+  }
+  .slow-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+  /* the dots repeat the numbers; the numbers stay */
+  .side-by-side .apart {
+    display: none;
+  }
+  .side-by-side .ptable {
+    font-size: 12px;
+  }
+  .side-by-side .ptable th[scope='row'] {
+    white-space: normal;
+  }
+  .side-by-side .ptable .num {
+    padding-left: 10px;
+  }
+  .side-by-side .log-tag {
+    gap: 5px;
+  }
+  .power-page {
+    gap: 24px;
+  }
+  .page .sec-right {
+    margin-left: 0;
+  }
+  .page-bar .hdr-text {
+    display: none;
+  }
+}
