@@ -22,7 +22,7 @@
 | A grid to see several views at once? | **Yes.** A dockable grid: split panes, tabs inside panes, drag to rearrange, maximize, and pop out to a second monitor. Templates for 2 side-by-side, 2×2 and 1 + 3. Every pane follows the shared timeline cursor. | v1 |
 
 **How AdvantageScope handles these today** (from its docs and source, Oct 2026):
-- **Timeline:** colors auto yellow, teleop blue and utility gray. You can zoom, shift-drag to select a range, and press `Ctrl+\` to zoom to the enabled period.
+- **Timeline:** auto is orange (also striped), teleop blue, e-stop red; log colors avoid those hues (see the 2026-12-01 mode colors decision). You can zoom, shift-drag to select a range, and press `Ctrl+\` to zoom to the enabled period.
 - **Extra state tracks** live inside the line graph's "discrete fields" section, not on the timeline.
 - **One tab per window.** To see several views at once you open extra pop-out windows, and playback is controlled from the main window.
 - **Layouts** can be exported and imported. We saw no built-in presets that pick fields automatically.
@@ -409,7 +409,7 @@ A preset asks for roles such as "battery voltage" or "robot pose". Brownout reso
   - Loop period: 20 ms.
   - All editable.
 - **Timeline track sets:** bundled with workspace presets.
-- **Themes:** dark and light, with colorblind-safe palettes.
+- **Themes:** dark and high contrast, with colorblind-safe palettes. There is no light theme (removed 2026-12-01); a saved light setting loads as dark.
 
 ---
 

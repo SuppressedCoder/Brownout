@@ -29,6 +29,8 @@ export function Help() {
     ['Timeline: double-click', 'Show everything the timeline covers'],
     ['Timeline: drag / double-click its top edge', 'Resize / automatic height'],
     ['Timeline: Alt+click a track label', 'Remove that track (or all bookmarks)'],
+    ['Controller: double-click a label beside the pad', 'Name what that button does (Intake, Shoot); saved in the robot profile'],
+    ['Timeline: hover an event badge', 'List every event in it (time, kind, message); the number on a badge is how many it holds'],
     ['Transport: click “t =”', 'Type a time to jump to'],
     ['Graph: wheel', moveTime ? 'Zoom time; Ctrl+wheel zooms the value axis' : 'Zoom the value axis around the pointer'],
     ['Graph: wheel or drag on an axis', 'Zoom / pan just that axis'],
@@ -49,6 +51,13 @@ export function Help() {
     ['Field tree: drag a field', 'Onto a panel to add it; onto an empty grid to create the best panel; onto the timeline for a track'],
     ['Field box: click and type', 'Tab finishes the name; arrows and Enter pick from the list of fields that fit'],
     ['Panel strip: drop a field on a chip / its edge / + Field', 'Swap that field (it keeps its line and axis) / add it beside / add it at the end'],
+    ['Panel strip: click +N more', "Open the panel's options view: the panel large on the left, every field and option on the right (Esc closes it)"],
+    ['Every number: double-click a motor', 'Name it ("Front left drive" instead of "Channel 3"); saved in the robot profile'],
+    ['Every number: click a subsystem', 'Fold or unfold its motors'],
+    ['Was power OK?: click a mechanism with an arrow', 'Split it into its motors; click again to join them'],
+    ['Was power OK?: point at a chart', 'Every mechanism’s current, or the battery voltage, at that moment'],
+    ['Timeline under a page: drag / click a badge', 'Move through the match / go to what stands out'],
+    ['A small i', 'Point at it (or tab to it) for what a number means'],
     ['Graph: drop a field on its left or right half', 'Add it on that axis'],
     ['Field list: point at a field / a panel tab', 'Lights the panels showing it / the fields that panel shows'],
     ['In panels: click a section’s header', 'Minimize it (remembered); click again to bring it back'],
@@ -59,7 +68,7 @@ export function Help() {
     ['Panel tab: double-click', 'Fill the grid with that panel; again to put it back'],
     ['Robot editor: drag the round pivot marker', 'Move where a part turns (Alt-drag when it sits at the part’s center)'],
     ['Robot editor: wheel / drag empty space / double-click empty space', 'Zoom / move the view / fit the robot'],
-    ['Header: click a log name / its dot', 'Make it the primary log / hide or show it'],
+    ['Left column: click a match / its colored square', 'Fade the other matches (again: bring them back) / hide or show it'],
   ];
   return (
     <div className="modal-backdrop" onMouseDown={close}>

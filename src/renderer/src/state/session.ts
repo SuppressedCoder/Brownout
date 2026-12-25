@@ -19,8 +19,13 @@ import { profileStore, profileById, chooseProfile, updateProfile } from './profi
 import { DEFAULT_THRESHOLDS } from '@core/analyzers/power';
 
 export interface LogEntry extends LogSummary {
-  /** Original file name (name holds the short display name, e.g. "NYROC Q12"). */
+  /** Original file name. */
   fileName: string;
+  /**
+   * The log's full short name from its file, e.g. "NYROC Q12". `name` is the simple name the app
+   * calls it by everywhere else: "Match 1", "Match 2"... in the order the logs were opened.
+   */
+  fullName: string;
   /** Index into the settings' log colors; `color` is derived from it. */
   colorIndex: number;
   color: string;
@@ -34,6 +39,11 @@ export interface LogEntry extends LogSummary {
   profileId: string;
   /** Power by subsystem for the whole log; undefined until computed, null when the profile has no subsystems. */
   subsystems?: SubsystemReport | null;
+  /**
+   * Power by mechanism grouped by the folder each motor's current is logged in, for a robot whose
+   * profile lists no subsystems yet (then `subsystems` is null). Null when the log has no motor currents.
+   */
+  guessedMechanisms?: SubsystemReport | null;
   /** How well each camera saw the field; undefined until computed. */
   cameras?: CameraSummary[];
 }
@@ -71,11 +81,14 @@ export interface SessionState {
   timelineTracks: string[];
   /** The timeline covers the whole log; false = only the match (auto start to teleop end), when the logs have one. */
   wholeLog: boolean;
-  /** Which view fills the window: the panel grid, Video review or Power. */
+  /** Which page fills the window (lib/pages.ts lists them). */
   view: AppView;
+  /** The match picked in the left column: the pages fade the others. Null = all alike. This window only. */
+  focusLog: string | null;
 }
 
-export type AppView = 'panels' | 'video' | 'power' | 'robot';
+/** 'happened' and 'power' answer a question, 'video' is the replay, 'panels' is the workbench. */
+export type AppView = 'happened' | 'power' | 'video' | 'panels' | 'robot';
 
 /** The narrowest the sidebar can be dragged (px). */
 export const SIDEBAR_MIN = 220;
@@ -108,7 +121,8 @@ export const sessionStore = createStore<SessionState>({
   timelineHeight: null,
   timelineTracks: [],
   wholeLog: false,
-  view: 'panels',
+  view: 'happened',
+  focusLog: null,
 });
 
 let nextLogId = 1;
@@ -217,7 +231,8 @@ export async function openSources(sources: LogSource[], onError?: (name: string,
         const entry: LogEntry = {
           ...summary,
           fileName: summary.name,
-          name: uniqueName(shortName(summary.name), st.logs),
+          fullName: uniqueFullName(shortName(summary.name), st.logs),
+          name: `Match ${freeMatchNumber(st.logs, colorIndex + 1)}`,
           colorIndex,
           color: settingsStore.get().logColors[colorIndex],
           offset: 0,
@@ -238,10 +253,22 @@ export async function openSources(sources: LogSource[], onError?: (name: string,
   return failed;
 }
 
-function uniqueName(base: string, logs: LogEntry[]): string {
-  if (!logs.some((l) => l.name === base)) return base;
+/**
+ * The number in a log's simple name ("Match 2"): the one that goes with its color when free (so a log
+ * closed and reopened keeps it), else the lowest one no open log uses. Numbers stay put while logs are open.
+ */
+function freeMatchNumber(logs: LogEntry[], preferred: number): number {
+  const used = (n: number) => logs.some((l) => l.name === `Match ${n}`);
+  if (!used(preferred)) return preferred;
+  let n = 1;
+  while (used(n)) n++;
+  return n;
+}
+
+function uniqueFullName(base: string, logs: LogEntry[]): string {
+  if (!logs.some((l) => l.fullName === base)) return base;
   let i = 2;
-  while (logs.some((l) => l.name === `${base} (${i})`)) i++;
+  while (logs.some((l) => l.fullName === `${base} (${i})`)) i++;
   return `${base} (${i})`;
 }
 
@@ -308,6 +335,29 @@ export function setManualOffset(id: string, manualOffset: number): void {
   }));
 }
 
+/** Fade the other matches on the pages, or bring them back when it is already the one picked. */
+export function toggleFocusLog(id: string): void {
+  sessionStore.set((st) => ({
+    focusLog: st.focusLog === id ? null : id,
+    // picking a hidden match shows it: fading everything else for a match that is not there would leave nothing
+    logs: st.focusLog === id ? st.logs : st.logs.map((l) => (l.id === id && !l.visible ? { ...l, visible: true } : l)),
+  }));
+}
+
+/** The picked match, if it is still open and shown. */
+export function focusedLog(st: SessionState = sessionStore.get()): LogEntry | null {
+  return st.logs.find((l) => l.id === st.focusLog && l.visible) ?? null;
+}
+
+/** How strongly a faded match is drawn on a canvas. */
+export const FADED = 0.25;
+
+/** Whether this log is drawn faded (another match is picked). */
+export function isFaded(id: string, st: SessionState = sessionStore.get()): boolean {
+  const f = focusedLog(st);
+  return !!f && f.id !== id;
+}
+
 export function setLogVisible(id: string, visible: boolean): void {
   sessionStore.set((st) => ({ logs: st.logs.map((l) => (l.id === id ? { ...l, visible } : l)) }));
 }
@@ -334,6 +384,7 @@ async function reanalyzeProfile(profileId: string): Promise<void> {
                 ...x,
                 ...summary,
                 name: x.name,
+                fullName: x.fullName,
                 roleOverrides: profile.roleOverrides,
                 subsystems: undefined,
                 events: keepCameraFindings(summary.events, x.events),

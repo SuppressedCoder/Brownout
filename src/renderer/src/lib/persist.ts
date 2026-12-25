@@ -8,6 +8,7 @@ import { panelStore } from '../state/panels';
 import { sessionStore, SIDEBAR_MIN } from '../state/session';
 import { timeStore } from '../state/time';
 import { isPrimaryWindow } from './windowSync';
+import { PAGES } from './pages';
 
 const KEY = 'brownout.layout.v1';
 const PREFS = 'brownout.prefs.v1';
@@ -88,7 +89,7 @@ export function loadPrefs(): void {
       brownoutThreshold: p.brownoutThreshold ?? 6.75,
       tagVariant: p.tagVariant === 'andymark' ? 'andymark' : 'welded',
       wholeLog: p.wholeLog === true,
-      view: p.view === 'video' || p.view === 'power' || p.view === 'robot' ? p.view : 'panels',
+      view: PAGES.find((x) => x.view === p.view)?.view ?? 'happened',
     });
     if (p.timeFormat) timeStore.set({ timeFormat: p.timeFormat as never });
   } catch {

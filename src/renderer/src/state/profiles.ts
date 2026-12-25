@@ -70,6 +70,8 @@ export interface RobotProfile {
   favorites: string[];
   roleOverrides: Partial<Record<Role, string>>;
   subsystems: Subsystem[];
+  /** Names for the motors in the subsystems, by source: a field key or `ch:<n>` for a PDH / PDP channel. */
+  motorNames: Record<string, string>;
   swerve: {
     order: SwerveOrder;
     /** Speed (m/s) that draws a full-length arrow; null = the fastest speed in the log. */
@@ -82,6 +84,8 @@ export interface RobotProfile {
   /** Extra parts drawn on the robot, bottom first. */
   layers: Layer[];
   controllerLayout: ControllerLayout;
+  /** What each control on the driver's pad does ("Intake", "Shoot"), by control id (`a`, `lb`, `lt`, `up`, `ls`, ...). */
+  controllerLabels: Record<string, string>;
 }
 
 export interface BatteryRecord {
@@ -119,11 +123,13 @@ export function blankProfile(name: string): RobotProfile {
     favorites: [],
     roleOverrides: {},
     subsystems: [],
+    motorNames: {},
     swerve: { order: 'FL,FR,BL,BR', maxSpeed: null },
     robot: { length: 0.9, width: 0.9 },
     cameras: [],
     layers: [],
-    controllerLayout: 'xbox',
+    controllerLayout: 'auto',
+    controllerLabels: {},
   };
 }
 
@@ -163,31 +169,33 @@ export function normalizeProfile(raw: unknown): RobotProfile | null {
   const layers: Layer[] = Array.isArray(p.layers)
     ? p.layers
         .filter((l) => l && typeof l === 'object')
-        .map((l, i): Layer => ({
-          id: str(l.id) ?? newId('layer'),
-          name: str(l.name) ?? `Part ${i + 1}`,
-          kind: l.kind === 'ellipse' || l.kind === 'image' ? l.kind : 'rect',
-          x: num(l.x, 0, -PART_LIMIT, PART_LIMIT),
-          y: num(l.y, 0, -PART_LIMIT, PART_LIMIT),
-          length: num(l.length, 0.3, 0.01, PART_LIMIT),
-          width: num(l.width, 0.3, 0.01, PART_LIMIT),
-          rotation: num(l.rotation, 0, -3600, 3600),
-          opacity: num(l.opacity, 1, 0.05, 1),
-          color: str(l.color) ?? '#f2c94c',
-          // only inline pictures: a profile file must not make the app fetch anything
-          src: typeof l.src === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(l.src) ? l.src : undefined,
-          link:
-            l.link && typeof l.link.key === 'string' && l.link.key
-              ? {
-                  key: l.link.key,
-                  unit: l.link.unit === 'deg' || l.link.unit === 'rot' ? l.link.unit : 'rad',
-                  offset: num(l.link.offset, 0, -360, 360),
-                  invert: !!l.link.invert,
-                }
-              : null,
-          pivot: { x: num(l.pivot?.x, 0, -PART_LIMIT, PART_LIMIT), y: num(l.pivot?.y, 0, -PART_LIMIT, PART_LIMIT) },
-          parent: str(l.parent) ?? null,
-        }))
+        .map(
+          (l, i): Layer => ({
+            id: str(l.id) ?? newId('layer'),
+            name: str(l.name) ?? `Part ${i + 1}`,
+            kind: l.kind === 'ellipse' || l.kind === 'image' ? l.kind : 'rect',
+            x: num(l.x, 0, -PART_LIMIT, PART_LIMIT),
+            y: num(l.y, 0, -PART_LIMIT, PART_LIMIT),
+            length: num(l.length, 0.3, 0.01, PART_LIMIT),
+            width: num(l.width, 0.3, 0.01, PART_LIMIT),
+            rotation: num(l.rotation, 0, -3600, 3600),
+            opacity: num(l.opacity, 1, 0.05, 1),
+            color: str(l.color) ?? '#f2c94c',
+            // only inline pictures: a profile file must not make the app fetch anything
+            src: typeof l.src === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml)[;,]/.test(l.src) ? l.src : undefined,
+            link:
+              l.link && typeof l.link.key === 'string' && l.link.key
+                ? {
+                    key: l.link.key,
+                    unit: l.link.unit === 'deg' || l.link.unit === 'rot' ? l.link.unit : 'rad',
+                    offset: num(l.link.offset, 0, -360, 360),
+                    invert: !!l.link.invert,
+                  }
+                : null,
+            pivot: { x: num(l.pivot?.x, 0, -PART_LIMIT, PART_LIMIT), y: num(l.pivot?.y, 0, -PART_LIMIT, PART_LIMIT) },
+            parent: str(l.parent) ?? null,
+          }),
+        )
         .filter((l) => l.kind !== 'image' || !!l.src)
     : [];
   // a part may only hang from a part that exists, and never (through others) from itself
@@ -210,6 +218,11 @@ export function normalizeProfile(raw: unknown): RobotProfile | null {
     favorites: Array.isArray(p.favorites) ? p.favorites.filter((k) => typeof k === 'string') : [],
     roleOverrides: p.roleOverrides && typeof p.roleOverrides === 'object' ? { ...p.roleOverrides } : {},
     subsystems,
+    motorNames: Object.fromEntries(
+      Object.entries(p.motorNames && typeof p.motorNames === 'object' ? p.motorNames : {})
+        .filter(([k, v]) => typeof k === 'string' && typeof v === 'string' && v.trim())
+        .map(([k, v]) => [k, (v as string).trim().slice(0, 60)]),
+    ),
     swerve: {
       order: SWERVE_ORDERS.some(([o]) => o === p.swerve?.order) ? p.swerve!.order : base.swerve.order,
       maxSpeed: typeof p.swerve?.maxSpeed === 'number' && p.swerve.maxSpeed > 0 ? p.swerve.maxSpeed : null,
@@ -220,7 +233,12 @@ export function normalizeProfile(raw: unknown): RobotProfile | null {
     },
     cameras,
     layers,
-    controllerLayout: p.controllerLayout === 'playstation' || p.controllerLayout === 'list' ? p.controllerLayout : 'xbox',
+    controllerLabels: Object.fromEntries(
+      Object.entries(p.controllerLabels && typeof p.controllerLabels === 'object' ? p.controllerLabels : {})
+        .filter(([k, v]) => /^[a-z0-9]{1,12}$/.test(k) && typeof v === 'string' && v.trim())
+        .map(([k, v]) => [k, (v as string).trim().slice(0, 40)]),
+    ),
+    controllerLayout: p.controllerLayout === 'xbox' || p.controllerLayout === 'playstation' || p.controllerLayout === 'list' ? p.controllerLayout : 'auto',
   };
 }
 

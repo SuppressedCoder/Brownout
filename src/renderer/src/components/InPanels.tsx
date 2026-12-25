@@ -19,13 +19,14 @@ import { panelStore, PANEL_TITLES, panelAccepts, addFieldsToPanel, type PanelSet
 import { sessionStore, type LogEntry } from '../state/session';
 import { timeStore } from '../state/time';
 import { toast } from '../state/ui';
-import { gridStore, linkStore, pointAtField, panelColorVar, shownKeys, inPanelsStore, toggleSectionCollapsed } from '../lib/panelLinks';
+import { gridStore, linkStore, pointAtField, shownKeys, inPanelsStore, toggleSectionCollapsed } from '../lib/panelLinks';
 import { useFieldIndex, keyMatchesSearch, groupByFolder, specAccepts, specReason } from '../lib/fields';
 import { dragStore, hasFieldDrag, readFieldDrag, setFieldDrag } from '../lib/dnd';
 import { FolderGroups } from './FolderGroups';
 import { camerasFor } from '../lib/vision';
 import { client } from '../worker/client';
 import { indexAtOrBefore } from '@core/log';
+import { splitSharedTail, type FolderGroup } from '@core/folders';
 import { formatValue } from '../lib/format';
 import { grid } from './Grid';
 import { FieldList, FieldSlot, KeyText } from './FieldSlot';
@@ -143,10 +144,13 @@ function Row({
   edit,
   over,
   setOver,
+  tail,
 }: {
   id: string;
   k: string;
   name: string;
+  /** The ending this row shares with the rows beside it, shown after `name`. */
+  tail?: string;
   s: PanelSettings;
   logs: LogEntry[];
   unit?: string;
@@ -214,7 +218,15 @@ function Row({
     >
       <div className="ip-key" title={fromProfile ? `${k}\nFrom the robot profile; click to change it in Robot setup` : k}>
         <Swatch id={id} s={s} k={k} logs={logs} />
-        <KeyText k={name} />
+        {tail ? (
+          // what tells the row apart first, the ending it shares with its neighbours after it (cut short first)
+          <span className="fkey ip-name">
+            <KeyText k={name} />
+            <span className="ip-tail">/{tail}</span>
+          </span>
+        ) : (
+          <KeyText k={name} />
+        )}
         {at >= 0 && edit && (
           <button
             className="chip-btn ip-remove"
@@ -237,6 +249,40 @@ function Row({
       </div>
     </div>
   );
+}
+
+/**
+ * For each folder box, the ending its rows share (every motor's "Current (Amps)"), by key: the
+ * rows then lead with what tells them apart.
+ */
+function sharedTails(groups: FolderGroup<{ key: string }>[]): { rows: Map<string, { head: string; tail: string }>; boxes: Map<string, string> } {
+  const out = new Map<string, { head: string; tail: string }>();
+  const boxes = new Map<string, string>();
+  const split = (keys: string[], parent: string, box?: string) => {
+    const sp = splitSharedTail(keys.map((k) => k.slice(parent.length)));
+    // every row of a box ends the same way: say it once in the box's header, and the rows drop it
+    if (box && keys.length > 1 && sp.every((x) => x.tail && x.tail === sp[0].tail)) {
+      boxes.set(box, sp[0].tail);
+      sp.forEach((x, i) => out.set(keys[i], { head: x.head, tail: '' }));
+      return;
+    }
+    sp.forEach((x, i) => {
+      if (x.tail) out.set(keys[i], x);
+    });
+  };
+  const isLoose = (g: FolderGroup<{ key: string }>) => g.fields.length === 1 && !g.groups.length;
+  const looseKeys = (gs: FolderGroup<{ key: string }>[]) => gs.filter(isLoose).map((g) => g.fields[0].key);
+  // a box: its own rows and the fields alone in a folder inside it, which show as plain rows in it
+  const box = (g: FolderGroup<{ key: string }>) => {
+    split([...g.fields.map((f) => f.key), ...looseKeys(g.groups)], g.folder, g.folder);
+    g.groups.filter((x) => !isLoose(x)).forEach(box);
+  };
+  const level = (gs: FolderGroup<{ key: string }>[], parent: string) => {
+    split(looseKeys(gs), parent);
+    gs.filter((x) => !isLoose(x)).forEach(box);
+  };
+  level(groups, '');
+  return { rows: out, boxes };
 }
 
 /**
@@ -283,6 +329,12 @@ function Section({ id, n, q, logs, all }: { id: string | null; n: number; q: str
     reportAdd(items.length, r.added, r.skipped, PANEL_TITLES[s.type]);
   };
 
+  const groups = groupByFolder(
+    keys.map((key) => ({ key })),
+    { sort: false },
+  );
+  const tails = sharedTails(groups);
+
   // a panel that never shows a field (console, log info), or finds its own (Commands), has nothing to list
   if (!id || !s || (!shown.length && (!edit || s.type === 'commands'))) return null;
 
@@ -309,11 +361,7 @@ function Section({ id, n, q, logs, all }: { id: string | null; n: number; q: str
         data-testid="ip-toggle"
       >
         <Icon name={min ? 'chevronRight' : 'chevronDown'} size={10} />
-        {n > 0 && (
-          <span className="pn" style={{ background: panelColorVar(n) }}>
-            {n}
-          </span>
-        )}
+        {n > 0 && <span className="pn">{n}</span>}
         <span className="ip-title">{title}</span>
         {min && <span className="ip-count">{shown.length}</span>}
       </button>
@@ -322,18 +370,18 @@ function Section({ id, n, q, logs, all }: { id: string | null; n: number; q: str
           {/* fields that share a folder sit in a box under it, in the panel's order */}
           {
             <FolderGroups
-              groups={groupByFolder(
-                keys.map((key) => ({ key })),
-                { sort: false },
-              )}
+              groups={groups}
+              tailOf={(folder) => tails.boxes.get(folder)}
               testId="ip-group"
               row={({ key }, name) => {
                 const f = fields.get(key);
+                const split = tails.rows.get(key);
                 return (
                   <Row
                     id={id}
                     k={key}
-                    name={name}
+                    name={split ? split.head : name}
+                    tail={split?.tail || undefined}
                     s={s}
                     logs={logs}
                     unit={f?.unit}

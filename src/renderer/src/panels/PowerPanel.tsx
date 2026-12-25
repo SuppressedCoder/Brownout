@@ -1,10 +1,12 @@
 /**
  * Power: what used the battery, by subsystem, and what caused each brownout.
  *
- * - Brownouts, each with the subsystems that were drawing at the dip and
- *   over the half second before it.
- * - Energy, average and peak current per subsystem, one column per log.
- * - A stacked current-by-subsystem chart that follows the timeline.
+ * - A summary line per log: energy, peak current, lowest voltage, brownouts,
+ *   battery resistance.
+ * - Where the energy went: energy, average and peak current per subsystem and,
+ *   under each, per motor (PowerMotors.tsx), one group of columns per log.
+ * - Brownouts, each with the subsystems and motors that were drawing at the
+ *   dip and over the half second before it.
  * - The lowest voltage dips with who was drawing at each.
  * - Battery health: resistance estimated from the V-I slope, with a label
  *   per log so one battery can be followed across matches.
@@ -13,28 +15,24 @@
  * Subsystems come from the log's robot profile (state/profiles.ts). With a
  * time selection, the subsystem numbers cover the selection.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { panelStore, updatePanel, type PowerSettings } from '../state/panels';
 import { sessionStore, setBrownoutThreshold, assignProfile, type LogEntry } from '../state/session';
 import { setCursor, setView, timeStore } from '../state/time';
 import { useStore } from '../state/store';
 import { uiStore } from '../state/ui';
 import { settingsStore } from '../state/settings';
-import { profileStore, profileById, setBatteryLabel, removeBatteryRecord, UNASSIGNED_COLOR, type RobotProfile } from '../state/profiles';
+import { profileStore, profileById, setBatteryLabel, removeBatteryRecord, type RobotProfile } from '../state/profiles';
 import { formatTime, formatDuration } from '@core/alignment';
 import type { PowerReport } from '@core/analyzers/power';
-import { batteryRating, UNASSIGNED, type SubsystemReport, type SubsystemStat, type Draw } from '@core/analyzers/subsystems';
-import { visibleIndexRange } from '@core/decimate';
+import { batteryRating, UNASSIGNED, type SubsystemReport, type Draw } from '@core/analyzers/subsystems';
 import { ROLE_LABELS, type Role } from '@core/roles';
 import { Toolbar, ToolButton, ToolSelect, ToolSpacer, ToolGroup } from '../components/Toolbar';
 import { Icon } from '../components/Icon';
-import { severityColor, T } from '../lib/theme';
+import { severityColor } from '../lib/theme';
 import { subsystemDefs, subsystemColor, subsystemName } from '../lib/power';
 import { client } from '../worker/client';
-import { useCanvas, type DrawContext } from '../lib/useCanvas';
-import { drawCursor, drawTimeAxis, niceStep, formatTick } from '../lib/draw';
-import { SUBSYSTEM_PREFIX } from '../worker/protocol';
-import { withAlpha } from '../lib/colors';
+import { MotorTable, PowerSummary, motorName, motorSource } from './PowerMotors';
 
 function jump(t: number, log: LogEntry, span = 4) {
   const at = t + log.offset;
@@ -54,8 +52,6 @@ function useDebounced<V>(value: V, ms: number): V {
 }
 
 const amps = (a: number) => (a >= 100 ? a.toFixed(0) : a.toFixed(1)) + ' A';
-const wh = (e: number) => (e >= 10 ? e.toFixed(1) : e.toFixed(2)) + ' Wh';
-const pct = (s: number) => (Number.isFinite(s) ? `${(s * 100).toFixed(s < 0.1 ? 1 : 0)}%` : '');
 
 export function PowerPanel({ id }: { id: string }) {
   const settings = useStore(panelStore, (s) => s.panels[id] as PowerSettings);
@@ -130,13 +126,6 @@ export function PowerPanel({ id }: { id: string }) {
   const missing = new Map<Role, LogEntry[]>();
   for (const { log, r } of reports) for (const m of r.missing) missing.set(m as Role, [...(missing.get(m as Role) ?? []), log]);
 
-  // Rows of the by-subsystem table: every subsystem name across the logs' profiles, biggest first in the primary log
-  const subRows: { key: string; label: string }[] = [];
-  for (const { profile } of reports)
-    for (const s of profile.subsystems) if (!subRows.some((n) => n.key === s.name.toLowerCase())) subRows.push({ key: s.name.toLowerCase(), label: s.name });
-  const primaryEnergy = (key: string) => reports[0]?.sub?.stats.find((s) => s.name.toLowerCase() === key)?.energyWh ?? -1;
-  subRows.sort((a, b) => primaryEnergy(b.key) - primaryEnergy(a.key));
-
   const brownouts = reports.flatMap(({ log, sub, profile }) => (sub?.brownouts ?? []).map((b) => ({ log, b, profile })));
   const dips = reports.flatMap(({ log, sub, profile }) => (sub?.dips ?? []).slice(0, 5).map((d) => ({ log, d, profile })));
   const warnings = [...new Set(reports.flatMap(({ sub }) => sub?.warnings ?? []))];
@@ -204,6 +193,55 @@ export function PowerPanel({ id }: { id: string }) {
             </div>
           )}
 
+          <PowerSummary cols={reports} threshold={threshold} jump={jump} />
+
+          <h4>
+            <Icon name="blocks" size={13} /> Where the energy went
+          </h4>
+          {!anySubsystems ? (
+            <div className="callout" data-testid="subsystems-empty">
+              <div>
+                Group your motors into subsystems to see which one used the most power, its highest current peaks, and what was drawing when the robot browned
+                out.
+              </div>
+              <button className="btn primary" onClick={() => openEditor(primaryProfile.id)}>
+                Set up subsystems
+              </button>
+            </div>
+          ) : (
+            <>
+              <MotorTable cols={reports} jump={jump} />
+              {reports.some(({ sub }) => sub && !sub.hasData) && (
+                <div className="hint">
+                  <Icon name="warning" size={11} /> A log has none of the assigned channels or fields, so its subsystems read zero. Per-channel (PDH / PDP) or
+                  per-motor supply current has to be in the log.
+                </div>
+              )}
+              {warnings.map((w) => (
+                <div className="hint warn-text" key={w}>
+                  <Icon name="warning" size={11} /> {w}
+                </div>
+              ))}
+              {reports.some(({ sub }) => sub?.voltageAssumed !== undefined && sub.hasData) && (
+                <div className="hint" data-testid="voltage-assumed">
+                  <Icon name="info" size={11} /> Battery voltage is not in {reports.length > 1 ? 'at least one log' : 'this log'}, so its energy is an estimate
+                  at a steady {reports.find(({ sub }) => sub?.voltageAssumed !== undefined)?.sub?.voltageAssumed} V and the shares compare current only. Log
+                  battery voltage (RobotController.getBatteryVoltage) for real numbers, voltage dips and brownout causes.
+                </div>
+              )}
+              {reports.some(({ sub }) => sub && sub.hasData && sub.totalSource === 'none') && (
+                <div className="hint" data-testid="total-unknown">
+                  <Icon name="info" size={11} /> Total current is not in {reports.length > 1 ? 'at least one log' : 'this log'}, so the shares are of the motors
+                  assigned here only. Anything without a logged current (often the drivetrain) is not counted.
+                </div>
+              )}
+              <div className="hint">
+                Energy is battery voltage × current over time, and the bar is its share of everything the robot used. Averages are over the time the robot was
+                enabled. “Not assigned” is the measured total minus every motor listed. Click a subsystem to fold its motors.
+              </div>
+            </>
+          )}
+
           <h4>
             <Icon name="bolt" size={13} /> Brownouts
           </h4>
@@ -248,6 +286,17 @@ export function PowerPanel({ id }: { id: string }) {
                     ) : (
                       <div className="hint">No subsystem current at this moment.</div>
                     )}
+                    {b.motorsAtDip && b.motorsAtDip.length > 0 && (
+                      <div className="bo-row" data-testid="brownout-motors">
+                        <span className="bo-label">Motors</span>
+                        {b.motorsAtDip.slice(0, 4).map((m) => (
+                          <span className="draw" key={`${m.id}|${m.key}`} title={motorSource(m.key)}>
+                            <i style={{ background: subsystemColor(profile, m.id) }} />
+                            {subsystemName(profile, m.id)} · {motorName(m.key, profile)} <b>{amps(m.amps)}</b>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <div className="bo-row">
                       <span className="bo-label">At the dip</span>
                       {drawList(b.atDip, profile, b.totalAtDip)}
@@ -261,126 +310,6 @@ export function PowerPanel({ id }: { id: string }) {
               })}
               {reports.some(({ r, sub }) => r.brownoutCount > 0 && !sub) && <div className="hint">Working out the subsystem breakdown…</div>}
             </div>
-          )}
-
-          <h4>
-            <Icon name="blocks" size={13} /> Power by subsystem
-          </h4>
-          {!anySubsystems ? (
-            <div className="callout" data-testid="subsystems-empty">
-              <div>
-                Group your motors into subsystems to see which one used the most power, its highest current peaks, and what was drawing when the robot browned
-                out.
-              </div>
-              <button className="btn primary" onClick={() => openEditor(primaryProfile.id)}>
-                Set up subsystems
-              </button>
-            </div>
-          ) : (
-            <>
-              <div className="table-wrap">
-                <table className="data-table subsys-table" data-testid="subsystem-table">
-                  <thead>
-                    <tr>
-                      <th>Subsystem</th>
-                      {reports.map(({ log }) => (
-                        <th key={log.id} style={{ color: log.color }}>
-                          {log.name}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {[...subRows, ...(reports.some(({ sub }) => sub?.unassigned) ? [{ key: UNASSIGNED, label: 'Unassigned' }] : [])].map((rw) => (
-                      <tr key={rw.key} data-subsystem={rw.label}>
-                        <td>
-                          <i
-                            className="swatch"
-                            style={{
-                              background:
-                                rw.key === UNASSIGNED
-                                  ? UNASSIGNED_COLOR
-                                  : (reports.map((x) => x.profile.subsystems.find((s) => s.name.toLowerCase() === rw.key)?.color).find(Boolean) ??
-                                    UNASSIGNED_COLOR),
-                            }}
-                          />
-                          {rw.label}
-                        </td>
-                        {reports.map(({ log, sub, profile }) => {
-                          const st: SubsystemStat | null | undefined =
-                            rw.key === UNASSIGNED ? sub?.unassigned : sub?.stats.find((s) => s.name.toLowerCase() === rw.key);
-                          if (!sub)
-                            return (
-                              <td key={log.id} className="hint">
-                                {profile.subsystems.length ? '…' : 'no subsystems in this profile'}
-                              </td>
-                            );
-                          if (!st) return <td key={log.id}>—</td>;
-                          const color = subsystemColor(profile, st.id);
-                          return (
-                            <td key={log.id} className="subsys-cell">
-                              <div className="subsys-line">
-                                <span className="mono">
-                                  <b>{Number.isFinite(st.share) ? wh(st.energyWh) : amps(st.avgCurrent)}</b> {pct(st.share)}
-                                </span>
-                                <span className="bar">
-                                  <span style={{ width: `${Number.isFinite(st.share) ? Math.max(1, st.share * 100) : 0}%`, background: color }} />
-                                </span>
-                              </div>
-                              <div className="subsys-sub mono">
-                                avg {amps(st.avgCurrent)} · peak{' '}
-                                <span
-                                  className="link"
-                                  onClick={() => jump(st.peakT, log)}
-                                  title={`Jump to this peak${st.peakVoltage === undefined ? '' : ` (battery at ${st.peakVoltage.toFixed(2)} V)`}`}
-                                >
-                                  {amps(st.peakCurrent)}
-                                </span>
-                                {st.missing.length > 0 && (
-                                  <span className="warn-text" title={`Not in this log: ${st.missing.join(', ')}`}>
-                                    {' '}
-                                    <Icon name="warning" size={11} /> {st.missing.length} missing
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {reports.some(({ sub }) => sub && !sub.hasData) && (
-                <div className="hint">
-                  <Icon name="warning" size={11} /> A log has none of the assigned channels or fields, so its subsystems read zero. Per-channel (PDH / PDP) or
-                  per-motor supply current has to be in the log.
-                </div>
-              )}
-              {warnings.map((w) => (
-                <div className="hint warn-text" key={w}>
-                  <Icon name="warning" size={11} /> {w}
-                </div>
-              ))}
-              {reports.some(({ sub }) => sub?.voltageAssumed !== undefined && sub.hasData) && (
-                <div className="hint" data-testid="voltage-assumed">
-                  <Icon name="info" size={11} /> Battery voltage is not in {reports.length > 1 ? 'at least one log' : 'this log'}, so its energy is an estimate
-                  at a steady {reports.find(({ sub }) => sub?.voltageAssumed !== undefined)?.sub?.voltageAssumed} V and the shares compare current only. Log
-                  battery voltage (RobotController.getBatteryVoltage) for real numbers, voltage dips and brownout causes.
-                </div>
-              )}
-              {reports.some(({ sub }) => sub && sub.hasData && sub.totalSource === 'none') && (
-                <div className="hint" data-testid="total-unknown">
-                  <Icon name="info" size={11} /> Total current is not in {reports.length > 1 ? 'at least one log' : 'this log'}, so the shares are of the motors
-                  assigned here only. Anything without a logged current (often the drivetrain) is not counted.
-                </div>
-              )}
-              <div className="hint">
-                Energy is the sum of voltage × current over time. Averages are over the time the robot was enabled. “Unassigned” is the measured total minus
-                everything assigned.
-              </div>
-              <SubsystemChart logIds={logs.map((l) => l.id).join(',')} />
-            </>
           )}
 
           {anySubsystems && dips.length > 0 && (
@@ -502,7 +431,7 @@ export function PowerPanel({ id }: { id: string }) {
             );
           })}
 
-          <h4>Electrical summary</h4>
+          <h4>Details</h4>
           <div className="table-wrap">
             <table className="data-table">
               <thead>
@@ -574,143 +503,4 @@ export function PowerPanel({ id }: { id: string }) {
       )}
     </div>
   );
-}
-
-// ---------------------------------------------------------------------------
-// Stacked current by subsystem, one lane per log, following the timeline
-
-interface StackCache {
-  t0: number;
-  t1: number;
-  w: number;
-  src: unknown[];
-  /** Cumulative amps per pixel column, one array per layer (bottom to top). */
-  layers: Float32Array[];
-  max: number;
-}
-const stackCaches = new Map<string, StackCache>();
-
-function SubsystemChart({ logIds }: { logIds: string }) {
-  const count = logIds ? logIds.split(',').length : 0;
-  const draw = useCallback((dc: DrawContext) => drawStacks(dc), []);
-  const ref = useCanvas(draw, [timeStore, sessionStore, profileStore], []);
-  const hostRef = useRef<HTMLDivElement>(null);
-  return (
-    <div className="canvas-host subsys-chart" ref={hostRef} style={{ height: Math.max(1, count) * 96 + 22 }} data-testid="subsystem-chart">
-      <canvas ref={ref} />
-    </div>
-  );
-}
-
-function drawStacks(dc: DrawContext) {
-  const { ctx, width, height } = dc;
-  const pal = T();
-  const session = sessionStore.get();
-  const time = timeStore.get();
-  const [t0, t1] = time.view;
-  const logs = session.logs.filter((l) => l.visible);
-  const LEFT = 44;
-  const x0 = LEFT;
-  const x1 = width - 8;
-  const w = Math.max(1, Math.floor(x1 - x0));
-  const AXIS = 20;
-  const laneH = (height - AXIS) / Math.max(1, logs.length);
-  const xOf = (t: number) => x0 + ((t - t0) / (t1 - t0)) * (x1 - x0);
-  for (const id of [...stackCaches.keys()]) if (!logs.some((l) => l.id === id)) stackCaches.delete(id);
-
-  logs.forEach((log, li) => {
-    const top = li * laneH + 4;
-    const bottom = (li + 1) * laneH - 4;
-    ctx.fillStyle = pal.plotBg;
-    ctx.fillRect(x0, top, x1 - x0, bottom - top);
-    const profile = profileById(log.profileId);
-    const keys = log.fields.filter((f) => f.key.startsWith(SUBSYSTEM_PREFIX)).map((f) => f.key);
-    // derived keys are in subsystem order, with Unassigned last when the total is known
-    const colors = keys.map((_, i) => (i < profile.subsystems.length ? profile.subsystems[i].color : UNASSIGNED_COLOR));
-    const series = keys.map((k) => client.peekSeries(log.id, k));
-    ctx.fillStyle = log.color;
-    ctx.font = '11px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    if (!keys.length || series.some((s) => !s || s.kind !== 'number')) {
-      ctx.fillStyle = pal.fg2;
-      ctx.fillText(keys.length ? 'loading…' : `${log.name}: no subsystem current in this log`, x0 + 6, top + 6);
-      return;
-    }
-    const num = series as { kind: 'number'; t: Float64Array; v: Float64Array }[];
-    let c = stackCaches.get(log.id);
-    if (!c || c.t0 !== t0 - log.offset || c.t1 !== t1 - log.offset || c.w !== w || c.src.length !== num.length || c.src.some((s, i) => s !== num[i])) {
-      const t = num[0].t;
-      const [ia, ib] = visibleIndexRange(t, log.offset, t0, t1);
-      const layers = num.map(() => new Float32Array(w));
-      const counts = new Uint32Array(w);
-      const span = t1 - t0;
-      for (let i = ia; i <= ib && i < t.length; i++) {
-        const px = Math.floor(((t[i] + log.offset - t0) / span) * w);
-        if (px < 0 || px >= w) continue;
-        counts[px]++;
-        for (let k = 0; k < num.length; k++) layers[k][px] += num[k].v[i] || 0;
-      }
-      // mean per column, holding the last value across empty columns, then stack
-      let max = 0;
-      for (let px = 0; px < w; px++) {
-        let acc = 0;
-        for (let k = 0; k < num.length; k++) {
-          const val = counts[px] ? layers[k][px] / counts[px] : px > 0 ? layers[k][px - 1] - (k > 0 ? layers[k - 1][px - 1] : 0) : 0;
-          acc += Math.max(0, val);
-          layers[k][px] = acc;
-        }
-        if (acc > max) max = acc;
-      }
-      c = { t0: t0 - log.offset, t1: t1 - log.offset, w, src: num, layers, max };
-      stackCaches.set(log.id, c);
-    }
-    const yMax = Math.max(10, niceStep(c.max, 2) * Math.ceil(c.max / niceStep(c.max, 2)));
-    const yOf = (a: number) => bottom - (a / yMax) * (bottom - top);
-    // layers, top one first so lower ones paint over it
-    for (let k = c.layers.length - 1; k >= 0; k--) {
-      ctx.fillStyle = withAlpha(colors[k], 0.85);
-      ctx.beginPath();
-      ctx.moveTo(x0, bottom);
-      for (let px = 0; px < w; px++) ctx.lineTo(x0 + px, yOf(c.layers[k][px]));
-      ctx.lineTo(x0 + w, bottom);
-      ctx.closePath();
-      ctx.fill();
-    }
-    // brownouts
-    ctx.strokeStyle = pal.err;
-    ctx.lineWidth = 1;
-    for (const b of log.power.brownouts) {
-      const x = xOf(b.start + log.offset);
-      if (x < x0 || x > x1) continue;
-      ctx.beginPath();
-      ctx.moveTo(Math.round(x) + 0.5, top);
-      ctx.lineTo(Math.round(x) + 0.5, bottom);
-      ctx.stroke();
-    }
-    // axis
-    ctx.font = '10px ui-monospace, Menlo, monospace';
-    ctx.fillStyle = pal.fg2;
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    for (const a of [0, yMax / 2, yMax]) {
-      ctx.fillText(formatTick(a), x0 - 4, Math.min(bottom - 5, Math.max(top + 5, yOf(a))));
-      ctx.strokeStyle = pal.grid;
-      ctx.beginPath();
-      ctx.moveTo(x0, Math.round(yOf(a)) + 0.5);
-      ctx.lineTo(x1, Math.round(yOf(a)) + 0.5);
-      ctx.stroke();
-    }
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = '11px sans-serif';
-    const label = `${log.name} · amps`;
-    ctx.fillStyle = pal.legendBg;
-    ctx.fillRect(x0 + 3, top + 2, ctx.measureText(label).width + 8, 15);
-    ctx.fillStyle = log.color;
-    ctx.fillText(label, x0 + 7, top + 4);
-  });
-  drawTimeAxis(ctx, x0, x1, height - AXIS, t0, t1, height - AXIS);
-  const cur = time.hover ?? time.cursor;
-  if (cur !== null && cur >= t0 && cur <= t1) drawCursor(ctx, xOf(cur), 0, height - AXIS, pal.cursor);
 }

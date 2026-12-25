@@ -71,7 +71,11 @@ export function groupByFolder<F extends { key: string }>(list: F[], opts: { sort
       const next = new Map<string, Item[]>();
       for (const [folder, g] of groups) {
         if (!set.has(folder)) next.set(folder, g);
-        else if (!next.has(p)) next.set(p, members.flatMap((m) => groups.get(m)!));
+        else if (!next.has(p))
+          next.set(
+            p,
+            members.flatMap((m) => groups.get(m)!),
+          );
       }
       groups = next;
       merged = true;
@@ -124,4 +128,34 @@ export function groupByFolder<F extends { key: string }>(list: F[], opts: { sort
 /** Every field of the groups in the order they are shown: a group's own fields, then its inner groups. */
 export function groupFields<F>(groups: FolderGroup<F>[]): F[] {
   return groups.flatMap((g) => [...g.fields, ...groupFields(g.groups)]);
+}
+
+/**
+ * Names in one folder box that end the same way ("Intake/Floor Motor/Current (Amps)",
+ * "Shooter/Left Motor/Current (Amps)"): the shared ending, so a row can show what tells it apart
+ * first and the shared part after it, dimmed and the first to be cut short. Names are matched by
+ * their last segment; a name shares an ending only with at least one other, and every name keeps a
+ * segment of its own. Otherwise `tail` is empty.
+ */
+export function splitSharedTail(names: string[]): { head: string; tail: string }[] {
+  const out = names.map((n) => ({ head: n, tail: '' }));
+  const segs = names.map((n) => n.split('/'));
+  const byLast = new Map<string, number[]>();
+  segs.forEach((s, i) => {
+    const last = s[s.length - 1];
+    byLast.set(last, [...(byLast.get(last) ?? []), i]);
+  });
+  for (const idx of byLast.values()) {
+    if (idx.length < 2) continue;
+    let k = 0;
+    for (;;) {
+      const at = (s: string[]) => s[s.length - 1 - k];
+      const first = at(segs[idx[0]]);
+      if (idx.some((i) => segs[i].length - k < 2) || idx.some((i) => at(segs[i]) !== first)) break;
+      k++;
+    }
+    if (!k) continue;
+    for (const i of idx) out[i] = { head: segs[i].slice(0, segs[i].length - k).join('/'), tail: segs[i].slice(segs[i].length - k).join('/') };
+  }
+  return out;
 }

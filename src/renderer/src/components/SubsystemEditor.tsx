@@ -165,6 +165,7 @@ export function SubsystemEditor({ profileId }: { profileId: string }) {
                   }
                 >
                   ch {c}
+                  {profile.motorNames[`ch:${c}`] ? ` · ${profile.motorNames[`ch:${c}`]}` : ''}
                   <button className="chip-btn" title="Remove" onClick={() => patch(s.id, { channels: s.channels.filter((x) => x !== c) })}>
                     <Icon name="close" size={10} />
                   </button>

@@ -69,7 +69,22 @@ export function decodePov(v: unknown, mode: 'angle' | 'mask'): { x: number; y: n
   return { x: Math.round(Math.sin(a)), y: Math.round(Math.cos(a)) };
 }
 
-export type ControllerLayout = 'xbox' | 'playstation' | 'list';
+/** How a controller is drawn. 'auto' picks one from the name the Driver Station reports. */
+export type ControllerLayout = 'auto' | 'xbox' | 'playstation' | 'list';
+export type PadKind = Exclude<ControllerLayout, 'auto'>;
+
+/**
+ * The drawing that matches a controller, from the name the Driver Station gives it. Xbox pads and
+ * XInput pads (Logitech F310 / F710 in X mode, most third-party pads) report "Controller (...)";
+ * PlayStation pads report "Wireless Controller" or their own name; flight sticks, button boards
+ * and anything else get the plain list. With no name (older logs), an Xbox pad is the usual one.
+ */
+export function layoutFromName(name: string | undefined): PadKind {
+  if (!name || !name.trim()) return 'xbox';
+  if (/dualsense|dualshock|playstation|\bps[345]\b|wireless controller/i.test(name)) return 'playstation';
+  if (/xbox|xinput|x-input|gamepad f[37]10|^controller \(/i.test(name)) return 'xbox';
+  return 'list';
+}
 
 export interface PadMap {
   /** Axis indices. */
@@ -95,6 +110,9 @@ export interface PadMap {
   face: [string, string, string, string];
   /** Triggers rest at -1 and reach +1 (PlayStation through 2026) instead of 0..1. */
   triggerBipolar: boolean;
+  /** PlayStation only: the PS button and pressing the touchpad. */
+  guide?: number;
+  touchpad?: number;
 }
 
 /** WPILib's XboxController and PS4Controller / PS5Controller numbering (through 2026). */
@@ -138,5 +156,7 @@ export const PAD_MAPS: Record<'xbox' | 'playstation', PadMap> = {
     rs: 12,
     face: ['Cross', 'Circle', 'Square', 'Triangle'],
     triggerBipolar: true,
+    guide: 13,
+    touchpad: 14,
   },
 };

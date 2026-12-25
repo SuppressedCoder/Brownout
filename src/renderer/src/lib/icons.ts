@@ -109,7 +109,8 @@ export type IconName = keyof typeof ICONS;
 const pathCache = new Map<string, { stroke: Path2D[]; fill: Path2D[] }>();
 
 /** Draw an icon on a canvas, centered at (cx, cy). */
-export function drawIcon(ctx: CanvasRenderingContext2D, name: IconName, cx: number, cy: number, size: number, color: string): void {
+/** `weight` is the line width in the icon's 16-unit grid (1.5 normally; heavier for small icons on a fill). */
+export function drawIcon(ctx: CanvasRenderingContext2D, name: IconName, cx: number, cy: number, size: number, color: string, weight = 1.5): void {
   let p = pathCache.get(name);
   if (!p) {
     const d: IconDef = ICONS[name];
@@ -121,7 +122,7 @@ export function drawIcon(ctx: CanvasRenderingContext2D, name: IconName, cx: numb
   ctx.scale(size / 16, size / 16);
   ctx.strokeStyle = color;
   ctx.fillStyle = color;
-  ctx.lineWidth = 1.5;
+  ctx.lineWidth = weight;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   ctx.setLineDash([]);

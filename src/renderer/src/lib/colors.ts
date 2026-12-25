@@ -1,20 +1,21 @@
 /** Color helpers that don't depend on the theme. Theme-dependent colors live in lib/theme.ts. */
 import type { IconName } from './icons';
 
-export const MODE_LABEL: Record<string, string> = { disabled: 'DISABLED', auto: 'AUTO', teleop: 'TELEOP', test: 'UTILITY', estop: 'E-STOP' };
+export const MODE_LABEL: Record<string, string> = { disabled: 'Disabled', auto: 'Auto', teleop: 'Teleop', test: 'Utility', estop: 'E-stop' };
 
-export type Tone = 'err' | 'warn' | 'orange' | 'pink' | 'purple';
+/** Red and amber mean a problem; everything that only marks a moment is muted. */
+export type Tone = 'err' | 'warn' | 'muted' | 'orange' | 'pink' | 'purple';
 
 /** How each kind of event is marked on the timeline and in lists: one of the app's icons, in a tone. */
 export const EVENT_GLYPHS: Record<string, { icon: IconName; tone: Tone; label: string }> = {
   brownout: { icon: 'bolt', tone: 'err', label: 'Brownout' },
-  reboot: { icon: 'refresh', tone: 'orange', label: 'Program start' },
+  reboot: { icon: 'refresh', tone: 'muted', label: 'Program start' },
   overrun: { icon: 'clock', tone: 'warn', label: 'Loop overrun' },
   error: { icon: 'error', tone: 'err', label: 'Error' },
   warning: { icon: 'warning', tone: 'warn', label: 'Warning' },
-  alert: { icon: 'alert', tone: 'pink', label: 'Alert' },
-  disconnect: { icon: 'disconnect', tone: 'purple', label: 'Disconnect' },
-  vision: { icon: 'target', tone: 'orange', label: 'Position and vision' },
+  alert: { icon: 'alert', tone: 'warn', label: 'Alert' },
+  disconnect: { icon: 'disconnect', tone: 'warn', label: 'Disconnect' },
+  vision: { icon: 'target', tone: 'muted', label: 'Position and vision' },
 };
 
 /** Line dash per field index so overlaid logs keep one color per log and one style per field. */
@@ -24,6 +25,19 @@ export function withAlpha(hex: string, alpha: number): string {
   const m = hex.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
   if (!m) return hex;
   return `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${alpha})`;
+}
+
+/** Text or icon color that reads on a fill of this color: near-black on light fills, near-white on dark ones. */
+export function inkOn(hex: string, alpha = 0.85): string {
+  const m = hex.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (!m) return `rgba(0,0,0,${alpha})`;
+  const lin = (c: string) => {
+    const v = parseInt(c, 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const lum = 0.2126 * lin(m[1]) + 0.7152 * lin(m[2]) + 0.0722 * lin(m[3]);
+  // the luminance where black and white text have the same contrast
+  return lum > 0.179 ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
 }
 
 /** A stable color for a string (state tracks). */

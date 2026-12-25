@@ -1,5 +1,11 @@
+import { PanelSheetHost } from './components/PanelSheet';
 import { useEffect, useRef } from 'react';
-import { Header } from './components/Header';
+import { Rail } from './components/Rail';
+import { WorkbenchBar } from './components/WorkbenchBar';
+import { HappenedPage } from './components/HappenedPage';
+import { PowerPage } from './components/PowerPage';
+import { StartPage } from './components/StartPage';
+import { PageTimeline } from './components/PageTimeline';
 import { Sidebar } from './components/Sidebar';
 import { Grid, grid } from './components/Grid';
 import { Timeline } from './components/Timeline';
@@ -22,7 +28,8 @@ import { startVisionAnalysis } from './lib/vision';
 import { CameraEditorModal } from './components/CameraEditor';
 import { RobotEditorModal } from './components/RobotEditor';
 import { VideoSyncModal } from './components/VideoSync';
-import { VideoReview, PowerView } from './components/Views';
+import { VideoReview } from './components/Views';
+import { isAnswerPage, pageOf } from './lib/pages';
 import { RobotSetup } from './components/RobotSetup';
 import { startVideoOffers } from './lib/videoOffer';
 import { addCustomField } from './lib/fieldAssets';
@@ -89,8 +96,7 @@ export function App() {
 
   // The window title names the view, so the Window menu and the taskbar tell windows apart
   useEffect(() => {
-    document.title =
-      view === 'video' ? 'Brownout - Video review' : view === 'power' ? 'Brownout - Power' : view === 'robot' ? 'Brownout - Robot setup' : 'Brownout';
+    document.title = `Brownout - ${pageOf(view).name}`;
   }, [view]);
 
   // First log opened with an empty grid: apply Quick Look. Also report readiness (smoke test).
@@ -147,6 +153,7 @@ export function App() {
   // Narrow window: the sidebar gets out of the way (it can be reopened and then overlays the grid)
   useEffect(() => {
     let wasNarrow = window.innerWidth < NARROW;
+    if (wasNarrow) sessionStore.set({ sidebarOpen: false });
     const onResize = () => {
       const narrow = window.innerWidth < NARROW;
       if (narrow && !wasNarrow) sessionStore.set({ sidebarOpen: false });
@@ -176,25 +183,31 @@ export function App() {
 
   return (
     <div className="app">
-      <Header />
-      <div className="body">
-        {/* the field list: for panels, and to drag fields onto the field in Robot setup */}
-        {sidebarOpen && (view === 'panels' || view === 'robot') && <Sidebar />}
-        {/* the grid stays mounted (hidden) in the other views, so its layout is kept */}
-        <div className="grid-wrap" style={view === 'panels' ? undefined : { display: 'none' }}>
-          <Grid />
+      <Rail />
+      <div className="app-main">
+        {(view === 'panels' || view === 'robot') && <WorkbenchBar />}
+        <div className="body">
+          {/* the field list: for panels, and to drag fields onto the field in Robot setup */}
+          {sidebarOpen && (view === 'panels' || view === 'robot') && <Sidebar />}
+          {/* the grid stays mounted (hidden) in the other views, so its layout is kept */}
+          <div className="grid-wrap" style={view === 'panels' ? undefined : { display: 'none' }}>
+            <Grid />
+          </div>
+          {view !== 'panels' && view !== 'robot' && !logCount && <StartPage />}
+          {view === 'happened' && logCount > 0 && <HappenedPage />}
+          {view === 'power' && logCount > 0 && <PowerPage />}
+          {view === 'video' && logCount > 0 && <VideoReview />}
+          {view === 'robot' && <RobotSetup />}
         </div>
-        {view === 'video' && <VideoReview />}
-        {view === 'power' && <PowerView />}
-        {view === 'robot' && <RobotSetup />}
+        {isAnswerPage(view) ? logCount > 0 && <PageTimeline /> : (logCount > 0 || view !== 'video') && <Timeline />}
       </div>
-      <Timeline />
       {helpOpen && <Help />}
       {settingsOpen && <SettingsModal />}
       <SubsystemEditorModal />
       <CameraEditorModal />
       <RobotEditorModal />
       <VideoSyncModal />
+      <PanelSheetHost />
       <DialogHost />
       <ToastHost />
     </div>

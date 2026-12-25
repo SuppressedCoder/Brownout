@@ -55,7 +55,7 @@ export function togglePotato(): void {
   toast(on ? 'Potato mode on: lower detail, faster drawing.' : 'Potato mode off.');
 }
 
-/** Switch the window between the panel grid and the Video review and Power views. */
+/** Switch the window to another page. */
 export function showView(view: AppView): void {
   sessionStore.set({ view });
 }
@@ -145,9 +145,10 @@ export const ACTIONS: Action[] = [
     run: () => sessionStore.set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   },
   { id: 'cycleTimeline', label: 'Cycle timeline height', group: 'View', defaultKey: 'Ctrl+T', run: cycleTimeline },
-  { id: 'viewPanels', label: 'Show the panels', group: 'View', defaultKey: 'Ctrl+1', run: () => showView('panels') },
-  { id: 'viewVideo', label: 'Show Video review', group: 'View', defaultKey: 'Ctrl+2', run: () => showView('video') },
-  { id: 'viewPower', label: 'Show the Power view', group: 'View', defaultKey: 'Ctrl+3', run: () => showView('power') },
+  { id: 'viewHappened', label: 'What happened?', group: 'View', defaultKey: 'H', run: () => showView('happened') },
+  { id: 'viewPanels', label: 'Workbench: your panels and layouts', group: 'View', defaultKey: 'Ctrl+1', run: () => showView('panels') },
+  { id: 'viewVideo', label: 'What was it doing? (video and field)', group: 'View', defaultKey: 'Ctrl+2', run: () => showView('video') },
+  { id: 'viewPower', label: 'Was power OK?', group: 'View', defaultKey: 'Ctrl+3', run: () => showView('power') },
   {
     id: 'viewRobot',
     label: 'Robot setup: the robot, cameras and the rest of the robot profile',
@@ -161,7 +162,7 @@ export const ACTIONS: Action[] = [
   { id: 'help', label: 'Guide, shortcuts and tips', group: 'View', defaultKey: '?', run: () => uiStore.set((s) => ({ helpOpen: !s.helpOpen })) },
   { id: 'guide', label: 'Open the guide', group: 'View', defaultKey: 'F1', run: () => openGuide() },
 
-  { id: 'power', label: 'Power view', group: 'Robot', defaultKey: 'P', run: () => showView('power') },
+  { id: 'power', label: 'Was power OK?', group: 'Robot', defaultKey: 'P', run: () => showView('power') },
   { id: 'robot', label: 'Robot setup', group: 'Robot', defaultKey: '', run: () => showView('robot') },
 ];
 

@@ -13,12 +13,15 @@ export function FolderGroups<F extends { key: string }>({
   row,
   testId,
   parent = '',
+  tailOf,
 }: {
   groups: FolderGroup<F>[];
   /** One field's row; `name` is its key after the folder already shown above it. */
   row: (f: F, name: string) => ReactNode;
   testId?: string;
   parent?: string;
+  /** An ending every row in a box shares ("Current (Amps)"), shown once in its header instead. */
+  tailOf?: (folder: string) => string | undefined;
 }) {
   return (
     <>
@@ -34,12 +37,17 @@ export function FolderGroups<F extends { key: string }>({
               <span className="path">
                 <bdi>{g.folder.slice(parent.length) || '(top level)'}</bdi>
               </span>
+              {tailOf?.(g.folder) && (
+                <span className="folder-tail" title={`Every field here ends in /${tailOf(g.folder)}`} data-testid="folder-tail">
+                  each /{tailOf(g.folder)}
+                </span>
+              )}
               <span className="count">{groupFields([g]).length}</span>
             </div>
             {g.fields.map((f) => (
               <Fragment key={f.key}>{row(f, f.key.slice(g.folder.length))}</Fragment>
             ))}
-            <FolderGroups groups={g.groups} row={row} testId={testId} parent={g.folder} />
+            <FolderGroups groups={g.groups} row={row} testId={testId} parent={g.folder} tailOf={tailOf} />
           </div>
         );
       })}

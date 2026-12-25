@@ -14,7 +14,7 @@ import { settingsStore } from '../state/settings';
 import { useStore } from '../state/store';
 import { formatTime } from '@core/alignment';
 import { EVENT_GLYPHS } from '../lib/colors';
-import { severityColor, toneColor } from '../lib/theme';
+import { severityColor, toneColor, eventColor } from '../lib/theme';
 import { useCursorEffect } from '../lib/useSettled';
 import { Toolbar, ToolButton, ToolInput, ToolSpacer } from '../components/Toolbar';
 import { Icon } from '../components/Icon';
@@ -53,7 +53,8 @@ const RowList = memo(function RowList({ rows }: { rows: Row[] }) {
               <Icon name="warning" size={12} />
             ) : null}
           </span>
-          <span className="text">{r.text}</span>
+          {/* leading blank lines or spaces would push the message below its time (a long stack-trace word wraps whole) */}
+          <span className="text">{r.text.replace(/^\s+/, '')}</span>
         </div>
       ))}
     </>
@@ -98,7 +99,7 @@ export function ConsolePanel({ id }: { id: string }) {
             severity: e.kind === 'brownout' ? 'error' : 'warning',
             text: e.text,
             icon: g.icon,
-            glyphColor: toneColor(g.tone),
+            glyphColor: eventColor(e.kind),
           });
         }
       }
@@ -139,7 +140,8 @@ export function ConsolePanel({ id }: { id: string }) {
         <ToolInput
           value={settings.filter}
           onChange={(v) => updatePanel<ConsoleSettings>(id, { filter: v })}
-          placeholder="filter… (!word excludes)"
+          placeholder="Filter…"
+          title="Shows the lines with this word. !word hides them."
           width={200}
         />
         <ToolButton active={settings.errors} onClick={() => updatePanel<ConsoleSettings>(id, { errors: !settings.errors })}>

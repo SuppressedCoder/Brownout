@@ -206,17 +206,20 @@ export function ToolSelect({
   onChange,
   options,
   title,
+  testId,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: [string, string][];
   title?: string;
   low?: boolean;
+  testId?: string;
 }) {
   const closeMenu = useContext(InOverflow);
   return (
     <select
       className="tool-select"
+      data-testid={testId}
       value={value}
       onChange={(e) => {
         onChange(e.target.value);
