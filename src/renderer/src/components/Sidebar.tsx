@@ -344,7 +344,7 @@ export function Sidebar() {
               </span>
             )}
             <input
-              placeholder={types.length ? 'More types or name words…' : 'Search fields, or a type then Tab…'}
+              placeholder={types.length ? 'More types or name words…' : 'Search fields…'}
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onSearchKey}

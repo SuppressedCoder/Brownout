@@ -69,8 +69,8 @@ const LANE_H = 14;
 const MODE_H = 18;
 /** The events lane: room for 20 px badges. */
 const EVENT_H = 26;
-/** Events closer than this (px) share one badge, with a count. */
-const EVENT_GROUP_PX = 22;
+/** Events closer than this (px) share one badge, with a count. Wide enough that a two-digit count clears the next badge. */
+const EVENT_GROUP_PX = 31;
 /** Most serious first: a group's badge shows the most serious of its events. */
 const EVENT_ORDER = ['brownout', 'error', 'disconnect', 'warning', 'alert', 'overrun', 'reboot', 'vision'];
 const AXIS_H = 16;

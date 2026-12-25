@@ -50,7 +50,7 @@ export function formatTime(t: number, decimals = 2): string {
   const a = Math.abs(t);
   const m = Math.floor(a / 60);
   const s = a - m * 60;
-  return `${sign}${m}:${s.toFixed(decimals).padStart(decimals + 3, '0')}`;
+  return `${sign}${m}:${s.toFixed(decimals).padStart(decimals ? decimals + 3 : 2, '0')}`;
 }
 
 /** Aligned seconds the way a person says them: "1:19", or "-0:05" before the start. */

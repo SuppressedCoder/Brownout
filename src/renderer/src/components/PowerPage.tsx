@@ -645,7 +645,7 @@ function VoltageChart({ log, range, moment, axis }: { log: LogEntry; range: [num
       ctx.lineTo(x1, Math.round(yOf(threshold)) + 0.5);
       ctx.stroke();
       ctx.setLineDash([]);
-      const limit = `Brownout below ${threshold} V`;
+      const limit = x1 - x0 < 340 ? `${threshold} V` : `Brownout below ${threshold} V`;
       ctx.fillStyle = pal.errText;
       ctx.textAlign = 'right';
       // above the dashed line, where the voltage of a healthy match never comes

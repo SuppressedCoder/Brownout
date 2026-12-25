@@ -6,7 +6,7 @@ import { WpilogReader, decodePrimitive } from './wpilog/reader';
 import { StructRegistry, WELL_KNOWN_SCHEMAS, parseStructSchema } from './struct/structDecoder';
 import { LogData } from './log';
 import { computeRobotState, computeMatchInfo, detectEra } from './robotState';
-import { computeOffset, parseTimeInput, parseSpanInput, formatSpan, clampWindow } from './alignment';
+import { computeOffset, parseTimeInput, parseSpanInput, formatSpan, formatTime, clampWindow } from './alignment';
 import { decimateMinMax } from './decimate';
 import { analyzePower } from './analyzers/power';
 import { computeSubsystems, suggestSubsystems, batteryRating, UNASSIGNED } from './analyzers/subsystems';
@@ -528,5 +528,14 @@ describe('names that end the same way', () => {
       { head: '/Intake', tail: 'SupplyCurrentAmps' },
       { head: '/PowerDistribution/TotalCurrent', tail: '' },
     ]);
+  });
+});
+
+describe('formatTime', () => {
+  it('writes whole seconds with two digits', () => {
+    expect(formatTime(10, 0)).toBe('+0:10');
+    expect(formatTime(0, 0)).toBe('+0:00');
+    expect(formatTime(-125, 0)).toBe('-2:05');
+    expect(formatTime(5.5)).toBe('+0:05.50');
   });
 });

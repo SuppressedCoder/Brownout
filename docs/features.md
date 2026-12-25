@@ -1,6 +1,6 @@
 # Brownout: every feature, and how to use it
 
-_For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`)._
+For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`).
 
 Last brought up to date: 2026-12-25 (the new interface, part one: left column, What happened?, Was power OK?).
 

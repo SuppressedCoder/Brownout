@@ -62,13 +62,20 @@ export function drawTimeAxis(ctx: CanvasRenderingContext2D, x0: number, x1: numb
   ctx.strokeStyle = pal.grid;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
+  let labelEnd = -Infinity;
   for (const t of ticks) {
     const x = x0 + ((t - t0) / (t1 - t0)) * (x1 - x0);
     ctx.beginPath();
     ctx.moveTo(Math.round(x) + 0.5, gridTop);
     ctx.lineTo(Math.round(x) + 0.5, y);
     ctx.stroke();
-    ctx.fillText(formatTime(t, t1 - t0 < 2 ? 3 : t1 - t0 < 30 ? 2 : 0), x, y + 3);
+    const label = formatTime(t, t1 - t0 < 2 ? 3 : t1 - t0 < 30 ? 2 : 0);
+    // a label at either end stays whole: it moves in from the edge instead of being cut by the clip
+    const half = Math.ceil(ctx.measureText(label).width / 2);
+    const lx = Math.min(Math.max(x, x0 + half), x1 - half);
+    if (lx - half < labelEnd + 4) continue; // a very narrow panel: no label on top of another
+    labelEnd = lx + half;
+    ctx.fillText(label, lx, y + 3);
   }
   ctx.restore();
 }

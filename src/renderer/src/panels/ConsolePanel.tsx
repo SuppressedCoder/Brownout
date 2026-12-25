@@ -140,7 +140,8 @@ export function ConsolePanel({ id }: { id: string }) {
         <ToolInput
           value={settings.filter}
           onChange={(v) => updatePanel<ConsoleSettings>(id, { filter: v })}
-          placeholder="filter… (!word excludes)"
+          placeholder="Filter…"
+          title="Shows the lines with this word. !word hides them."
           width={200}
         />
         <ToolButton active={settings.errors} onClick={() => updatePanel<ConsoleSettings>(id, { errors: !settings.errors })}>
