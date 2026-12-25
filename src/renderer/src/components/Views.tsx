@@ -1,37 +1,29 @@
 /**
- * The two purpose-built views next to the panel grid (header switch, Ctrl+1/2/3):
+ * "What was it doing?" (Ctrl+2): one log's match video and its 2D field side
+ * by side, at the same height (both are wide: 16:9 and about 2:1, so side by
+ * side is what fits a laptop), and below them the moments worth checking:
+ * where the robot position jumped or a camera disagreed with it, brownouts
+ * and connection losses. Click one to go there.
  *
- * - Video review: one log's match video and its 2D field side by side, at the
- *   same height (both are wide: 16:9 and about 2:1, so side by side is what
- *   fits a laptop), and below them the moments worth checking: where the
- *   robot position jumped or a camera disagreed with it, brownouts and
- *   connection losses. Click one to go there.
- * - Power: the battery and current graph across the top, the power report
- *   (who used the energy, what caused each brownout) below it.
- *
- * The views' panels are ordinary panels kept outside the grid (ids starting
+ * The page's panels are ordinary panels kept outside the grid (ids starting
  * with "view:"), so they work exactly like their grid versions and are never
- * saved into layouts or presets. The timeline stays below every view.
+ * saved into layouts or presets. The timeline stays below every page.
  */
 import { useEffect } from 'react';
-import { PowerGraph, canStackPower } from '../panels/PowerGraph';
 import { sessionStore, type LogEntry } from '../state/session';
-import { panelStore, ensurePanel, updatePanel, VIEW_PANEL_PREFIX, type VideoSettings, type FieldSettings, type GraphSettings } from '../state/panels';
+import { panelStore, ensurePanel, updatePanel, VIEW_PANEL_PREFIX, type VideoSettings, type FieldSettings } from '../state/panels';
 import { useStore } from '../state/store';
-import { profileStore } from '../state/profiles';
 import { gotoTime } from '../state/time';
 import { StandalonePanel } from './Grid';
 import { Icon } from './Icon';
+import { Info, LogTag } from './PageParts';
 import { EVENT_GLYPHS } from '../lib/colors';
 import { toneColor, eventColor } from '../lib/theme';
-import { batteryGraph } from '../lib/presets';
 import { matchClock } from '@core/report';
 import type { PointEvent } from '@core/analyzers/events';
 
 const VIDEO = `${VIEW_PANEL_PREFIX}video`;
 const FIELD = `${VIEW_PANEL_PREFIX}field`;
-const BATTERY = `${VIEW_PANEL_PREFIX}battery`;
-const POWER = `${VIEW_PANEL_PREFIX}power`;
 
 /** The kinds of moment the Video review lists: things a video can confirm. */
 const REVIEW_KINDS: PointEvent['kind'][] = ['vision', 'brownout', 'disconnect', 'reboot'];
@@ -50,12 +42,6 @@ export function VideoReview() {
   useEffect(() => {
     if (ready && log && fieldSource !== log.id) updatePanel<FieldSettings>(FIELD, { source: log.id });
   }, [ready, log?.id, fieldSource]);
-  if (!logs.length)
-    return (
-      <div className="view-empty" data-testid="video-review">
-        Open a log to review its match video next to the field.
-      </div>
-    );
   if (!ready) return null;
   return (
     <div className="app-view video-review" data-testid="video-review">
@@ -82,9 +68,8 @@ function Moments({ log }: { log: LogEntry }) {
     <div className="vr-moments" data-testid="video-review-moments">
       <div className="vr-moments-head">
         <strong>Moments to check</strong>
-        <span className="hint">
-          {log.name}: where the position jumped or a camera disagreed with it, brownouts, connection losses and restarts. Click one to go there.
-        </span>
+        <LogTag log={log} />
+        <Info>Where the position jumped or a camera disagreed with it, brownouts, connection losses and restarts.</Info>
       </div>
       <div className="vr-list scroll">
         {items.map((e, i) => {
@@ -103,39 +88,6 @@ function Moments({ log }: { log: LogEntry }) {
           <div className="hint vr-none">{lacking || 'Nothing found: no position jumps, camera disagreements, brownouts or connection losses.'}</div>
         )}
         {items.length > 0 && lacking && <div className="hint vr-none">{lacking}</div>}
-      </div>
-    </div>
-  );
-}
-
-export function PowerView() {
-  const primary = useStore(sessionStore, (s) => s.logs[0]);
-  const logs = useStore(sessionStore, (s) => s.logs);
-  useStore(profileStore, (s) => s.profiles);
-  // current stacked by subsystem when the logs have motor currents; else the battery and current graph
-  const stacked = canStackPower(logs.filter((l) => l.visible));
-  const ready = useStore(panelStore, (s) => !!s.panels[BATTERY] && !!s.panels[POWER]);
-  const empty = useStore(panelStore, (s) => ((s.panels[BATTERY] as GraphSettings | undefined)?.series.length ?? 0) === 0);
-  useEffect(() => {
-    ensurePanel(POWER, 'power');
-    ensurePanel(BATTERY, 'graph', batteryGraph(sessionStore.get().logs[0]).settings);
-  }, []);
-  // the graph was set up before a log was open: fill it now
-  useEffect(() => {
-    if (ready && empty && primary) updatePanel<GraphSettings>(BATTERY, batteryGraph(primary).settings);
-  }, [ready, empty, primary?.id]);
-  if (!primary)
-    return (
-      <div className="view-empty" data-testid="power-view">
-        Open a log to see what used the battery and what caused each brownout.
-      </div>
-    );
-  if (!ready) return null;
-  return (
-    <div className="app-view power-view" data-testid="power-view">
-      <div className="pv-graph">{stacked ? <PowerGraph /> : <StandalonePanel id={BATTERY} />}</div>
-      <div className="pv-report">
-        <StandalonePanel id={POWER} />
       </div>
     </div>
   );

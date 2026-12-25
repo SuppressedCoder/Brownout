@@ -129,6 +129,27 @@ export function modeFill(mode: string): string {
   return withAlpha(modeSolid(mode), mode === 'estop' ? p.modeAlpha * 2.2 : mode === 'disabled' ? p.modeAlpha * 0.7 : p.modeAlpha);
 }
 
+/** A color between two palette colors: 0 is `a`, 1 is `b`. */
+function between(a: string, b: string, f: number): string {
+  const n = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2]
+    .map((i) =>
+      Math.round(n(a, i) + (n(b, i) - n(a, i)) * f)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/**
+ * The greys a match's mechanisms are drawn in, the biggest first and the lightest, then "everything
+ * else". Grey, because on the pages a color always means a match.
+ */
+export function mechanismShades(): { ranked: string[]; rest: string } {
+  const p = T();
+  return { ranked: [between(p.fg, p.bg, 0), between(p.fg, p.bg, 0.34), between(p.fg, p.bg, 0.55)], rest: between(p.fg, p.bg, 0.75) };
+}
+
 /**
  * Each kind of event has a color of its own, so a glance at the timeline tells a brownout from an
  * error, a warning, an alert, a loop overrun or a lost connection. Red stays the brownout's.

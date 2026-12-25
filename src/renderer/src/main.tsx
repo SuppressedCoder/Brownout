@@ -14,7 +14,8 @@ import { uiStore } from './state/ui';
 import { profileStore } from './state/profiles';
 import { videoStore } from './state/videos';
 import { seekStats, chaseSeek } from './lib/videoSeek';
-import { powerGraphStore } from './panels/PowerGraph';
+import { powerSplitStore } from './lib/powerColumns';
+import { timelinePage } from './components/PageTimeline';
 import { timelineEvents } from './components/Timeline';
 import { controllerCallouts } from './panels/ControllerPanel';
 import { fillTextMid } from './lib/draw';
@@ -36,8 +37,10 @@ import { fillTextMid } from './lib/draw';
   /** Video seeks asked for and actually issued (lib/videoSeek.ts). */
   seekStats,
   chaseSeek,
-  /** Which subsystem the Power graph splits into its motors. */
-  powerGraphStore,
+  /** Which mechanism the power page splits into its motors. */
+  powerSplitStore,
+  /** The pages' timeline as last drawn: its time range, plot edges and finding badges. */
+  timelinePage,
   /** The timeline's events lane as last drawn: badges, what each holds, the open readout. */
   timelineEvents,
   /** The callouts a controller panel drew last: control id, name and the label's center. */

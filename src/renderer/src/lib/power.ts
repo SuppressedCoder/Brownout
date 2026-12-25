@@ -18,7 +18,7 @@ import {
   type Layer,
 } from '../state/profiles';
 import { client } from '../worker/client';
-import { UNASSIGNED, type SubsystemDef } from '@core/analyzers/subsystems';
+import { UNASSIGNED, suggestSubsystems, type SubsystemDef, type SubsystemReport } from '@core/analyzers/subsystems';
 
 const done = new Map<string, string>();
 let timer = 0;
@@ -56,8 +56,13 @@ async function run(): Promise<void> {
       done.set(log.id, sig);
       const defs = subsystemDefs(profile);
       const r = await client.subsystems(log.id, defs, undefined, true);
+      // no subsystems set up: group the motors by folder, so the pages can already say what drew the current
+      const guess = defs.length ? [] : suggestSubsystems(log.fields);
+      const guessed = guess.length ? (await client.subsystems(log.id, guess, undefined, false)).report : null;
       sessionStore.set((st) => ({
-        logs: st.logs.map((x) => (x.id === log.id ? { ...x, subsystems: defs.length ? r.report : null, fields: r.fields ?? x.fields } : x)),
+        logs: st.logs.map((x) =>
+          x.id === log.id ? { ...x, subsystems: defs.length ? r.report : null, guessedMechanisms: guessed, fields: r.fields ?? x.fields } : x,
+        ),
       }));
     }
     recordBatteries();
@@ -102,6 +107,12 @@ function recordBatteries(): void {
       restingVoltage: log.power.restingVoltage ?? null,
     });
   }
+}
+
+/** Current by mechanism for a log: from its robot profile, else grouped by folder. Null when it has no motor currents (or not yet known). */
+export function mechanismsOf(log: LogEntry): SubsystemReport | null {
+  const r = log.subsystems ?? log.guessedMechanisms;
+  return r?.hasData ? r : null;
 }
 
 export function subsystemColor(profile: RobotProfile, id: string): string {

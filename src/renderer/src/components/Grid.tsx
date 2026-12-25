@@ -64,6 +64,14 @@ let api: DockviewApi | null = null;
 function viewPanelsOnly(): Record<string, PanelSettings> {
   return Object.fromEntries(Object.entries(panelStore.get().panels).filter(([id]) => isViewPanel(id)));
 }
+/**
+ * The app opens on a page, with the grid hidden and so at dockview's smallest size
+ * (100 x 100). Panels placed in a grid that small share its room wrongly for good, so give it a likely one first; the
+ * real size takes over, in proportion, when the workbench is opened.
+ */
+function giveSize(): void {
+  if (api && (api.width <= 100 || api.height <= 100)) api.layout(Math.max(600, window.innerWidth - 530), Math.max(400, window.innerHeight - 250));
+}
 const layoutListeners = new Set<() => void>();
 /** Whether one panel fills the grid right now (dockview's maximized group). */
 export const maximizedStore = createStore({ maximized: false });
@@ -73,6 +81,7 @@ export const grid = {
     return api;
   },
   addPanel(type: PanelType, init?: Partial<PanelSettings>, position?: AddPanelOptions['position'], title?: string): string {
+    giveSize();
     const id = newPanelId(type);
     ensurePanel(id, type, init);
     api?.addPanel({ id, component: type, title: title ?? PANEL_TITLES[type], position });
@@ -89,6 +98,7 @@ export const grid = {
   },
   load(layout: SavedLayout) {
     if (!api) return;
+    giveSize();
     // Clear first: removing the old panels drops their settings, which must not
     // hit the incoming ones when a layout with the same panel ids is reloaded.
     api.clear();

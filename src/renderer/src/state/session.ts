@@ -39,6 +39,11 @@ export interface LogEntry extends LogSummary {
   profileId: string;
   /** Power by subsystem for the whole log; undefined until computed, null when the profile has no subsystems. */
   subsystems?: SubsystemReport | null;
+  /**
+   * Power by mechanism grouped by the folder each motor's current is logged in, for a robot whose
+   * profile lists no subsystems yet (then `subsystems` is null). Null when the log has no motor currents.
+   */
+  guessedMechanisms?: SubsystemReport | null;
   /** How well each camera saw the field; undefined until computed. */
   cameras?: CameraSummary[];
 }
@@ -76,11 +81,14 @@ export interface SessionState {
   timelineTracks: string[];
   /** The timeline covers the whole log; false = only the match (auto start to teleop end), when the logs have one. */
   wholeLog: boolean;
-  /** Which view fills the window: the panel grid, Video review or Power. */
+  /** Which page fills the window (lib/pages.ts lists them). */
   view: AppView;
+  /** The match picked in the left column: the pages fade the others. Null = all alike. This window only. */
+  focusLog: string | null;
 }
 
-export type AppView = 'panels' | 'video' | 'power' | 'robot';
+/** 'happened' and 'power' answer a question, 'video' is the replay, 'panels' is the workbench. */
+export type AppView = 'happened' | 'power' | 'video' | 'panels' | 'robot';
 
 /** The narrowest the sidebar can be dragged (px). */
 export const SIDEBAR_MIN = 220;
@@ -113,7 +121,8 @@ export const sessionStore = createStore<SessionState>({
   timelineHeight: null,
   timelineTracks: [],
   wholeLog: false,
-  view: 'panels',
+  view: 'happened',
+  focusLog: null,
 });
 
 let nextLogId = 1;
@@ -324,6 +333,26 @@ export function setManualOffset(id: string, manualOffset: number): void {
       st.alignMode,
     ),
   }));
+}
+
+/** Fade the other matches on the pages, or bring them back when it is already the one picked. */
+export function toggleFocusLog(id: string): void {
+  sessionStore.set((st) => ({
+    focusLog: st.focusLog === id ? null : id,
+    // picking a hidden match shows it: fading everything else for a match that is not there would leave nothing
+    logs: st.focusLog === id ? st.logs : st.logs.map((l) => (l.id === id && !l.visible ? { ...l, visible: true } : l)),
+  }));
+}
+
+/** The picked match, if it is still open and shown. */
+export function focusedLog(st: SessionState = sessionStore.get()): LogEntry | null {
+  return st.logs.find((l) => l.id === st.focusLog && l.visible) ?? null;
+}
+
+/** Whether the pages draw this log faded (another match is picked). */
+export function isFaded(id: string, st: SessionState = sessionStore.get()): boolean {
+  const f = focusedLog(st);
+  return !!f && f.id !== id;
 }
 
 export function setLogVisible(id: string, visible: boolean): void {

@@ -53,6 +53,13 @@ export function formatTime(t: number, decimals = 2): string {
   return `${sign}${m}:${s.toFixed(decimals).padStart(decimals + 3, '0')}`;
 }
 
+/** Aligned seconds the way a person says them: "1:19", or "-0:05" before the start. */
+export function formatClock(t: number): string {
+  if (!Number.isFinite(t)) return '—';
+  const a = Math.floor(Math.abs(t) + 1e-6);
+  return `${t < 0 && a > 0 ? '-' : ''}${Math.floor(a / 60)}:${String(a % 60).padStart(2, '0')}`;
+}
+
 export function formatDuration(t: number): string {
   if (!Number.isFinite(t)) return '—';
   if (t < 1) return `${(t * 1000).toFixed(0)} ms`;
