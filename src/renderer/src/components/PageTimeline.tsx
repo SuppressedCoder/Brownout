@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { formatClock, parseTimeInput } from '@core/alignment';
 import type { MatchFinding } from '@core/findings';
-import { sessionStore, isFaded, type LogEntry } from '../state/session';
+import { sessionStore, isFaded, FADED, type LogEntry } from '../state/session';
 import { timeStore, timeBounds, setCursor, setHover, setPlaying, gotoTime } from '../state/time';
 import { uiStore, askText } from '../state/ui';
 import { useStore } from '../state/store';
@@ -99,7 +99,7 @@ function draw(dc: DrawContext) {
 
   logs.forEach((log, i) => {
     const y = TOP + i * pitch;
-    ctx.globalAlpha = isFaded(log.id) ? 0.25 : 1;
+    ctx.globalAlpha = isFaded(log.id) ? FADED : 1;
     ctx.fillStyle = log.color;
     const s = Math.min(10, lane - 2);
     ctx.beginPath();

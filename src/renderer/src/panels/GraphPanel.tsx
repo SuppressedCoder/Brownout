@@ -22,7 +22,7 @@ import { panelStore, updatePanel, panelAccepts, PANEL_TITLES, type GraphSettings
 import { reportAdd } from '../components/Sidebar';
 import { dragStore, hasFieldDrag, readFieldDrag } from '../lib/dnd';
 import { linkStore } from '../lib/panelLinks';
-import { sessionStore, type LogEntry } from '../state/session';
+import { sessionStore, isFaded, FADED, type LogEntry } from '../state/session';
 import { timeStore, setCursor, setHover, setView, zoomAround } from '../state/time';
 import { settingsStore } from '../state/settings';
 import { askText, toast, openSettings } from '../state/ui';
@@ -728,7 +728,8 @@ function drawGraph(dc: DrawContext, id: string, geomRef: React.MutableRefObject<
       const dec = it.c.dec;
       ctx.strokeStyle = color;
       ctx.lineWidth = anyHot && it.key === hot ? 3 : 1.5;
-      ctx.globalAlpha = anyHot && it.key !== hot ? 0.45 : 1;
+      // a match picked in the left column fades the others here too
+      ctx.globalAlpha = (anyHot && it.key !== hot ? 0.45 : 1) * (!diff && isFaded(it.log.id) ? FADED : 1);
       ctx.setLineDash(dash);
       ctx.beginPath();
       let started = false;

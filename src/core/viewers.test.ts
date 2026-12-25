@@ -459,7 +459,7 @@ describe('the in-app guide', () => {
   it('reads every heading of docs/features.md, with ids panels can link to', () => {
     const ids = flat.filter((b) => b.k === 'h').map((b) => (b as { id: string }).id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ['commands', 'power', 'controller', 'swerve-drive', 'path-analysis', '2-1-why-did-the-robot-brown-out-the-power-view'])
+    for (const id of ['commands', 'power', 'controller', 'swerve-drive', 'path-analysis', '2-1-why-did-the-robot-brown-out-was-power-ok'])
       expect(ids).toContain(id);
   });
   it('keeps code blocks inside list items, and the tables', () => {

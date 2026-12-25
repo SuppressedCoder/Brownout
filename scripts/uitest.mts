@@ -18,7 +18,7 @@ const root = resolve(import.meta.dirname, '..');
 
 // Re-run under xvfb when there is no display.
 if (process.platform === 'linux' && !process.env.DISPLAY) {
-  const r = spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1500x920x24', 'npx', 'tsx', import.meta.filename, ...process.argv.slice(2)], {
+  const r = spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1724x920x24', 'npx', 'tsx', import.meta.filename, ...process.argv.slice(2)], {
     stdio: 'inherit',
     cwd: root,
   });
@@ -55,7 +55,13 @@ async function launch(args: string[]): Promise<{ app: ElectronApplication; page:
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
-  await page.waitForSelector('.header');
+  await page.waitForSelector('.rail').catch(async (e) => {
+    // say what is on screen instead: an empty page means the interface failed to start
+    console.log(`  the window shows: ${await page.evaluate('document.readyState + " " + document.body?.innerText.slice(0, 300)').catch(String)}`);
+    console.log(`  its errors: ${errors.join(' | ')}`);
+    throw e;
+  });
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1724, 920));
   return { app, page, errors };
 }
 
@@ -122,22 +128,123 @@ async function dialogButton(page: Page, label: string): Promise<void> {
   await page.waitForTimeout(150);
 }
 
+/** The pages that answer a question, on the two demo logs, before any setup. */
+async function pagesSection(page: Page): Promise<void> {
+  const cursor = () => state<number | null>(page, 's.timeStore.get().cursor');
+  const title = async () => (await page.locator('[data-testid=page-title]').innerText()).trim();
+  const near = (a: number | null, b: number, by = 0.6) => a !== null && Math.abs(a - b) <= by;
+
+  console.log('What happened?');
+  await page.waitForSelector('[data-testid=happened-page] [data-testid=finding]');
+  await page.waitForTimeout(500);
+  check('the app opens on What happened?', (await page.locator('.rail-page[aria-current=page]').innerText()).trim() === 'What happened?');
+  check('its title is the most important finding', (await title()) === 'Match 2 browned out at 1:19', await title());
+  const rows = await page.locator('[data-testid=finding]').allInnerTexts();
+  check(
+    'each thing that stands out is one row, the brownout first, with what caused it',
+    rows.length === 3 && /Brownout[\s\S]*Elevator 231 of 272 A/.test(rows[0]) && /Camera 0 disconnected/.test(rows[1]) && /Position jumped/.test(rows[2]),
+    rows.join(' | '),
+  );
+  const side = await page.locator('[data-testid=side-by-side]').innerText();
+  check('the matches are compared side by side', /Lowest battery\s+10\.0 V\s+6\.2 V/.test(side), side.slice(0, 200));
+  await page.locator('[data-testid=slow-loops]').click();
+  await page.waitForTimeout(150);
+  const loops = await page.locator('.slow-times [data-testid=time-btn]').count();
+  check('slow loops are one count that opens into their times', loops === 19, String(loops));
+  await page.locator('[data-testid=slow-loops]').click();
+  await page.screenshot({ path: resolve(outDir, 'ui-page-happened.png') });
+  check('no emoji on the page', (await pictographs(page)) === '', await pictographs(page));
+
+  await page.locator('[data-testid=finding] .finding-time').first().click();
+  check(
+    'clicking a time goes there and stays on the page',
+    near(await cursor(), 79) && (await state<string>(page, 's.sessionStore.get().view')) === 'happened',
+    String(await cursor()),
+  );
+  const before = await cursor();
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 300);
+  await page.mouse.click(700, 300);
+  check('pointing at, scrolling and clicking the page does not move time', (await cursor()) === before);
+
+  await page.locator('[data-testid=log-chip] .chip-name').first().click();
+  const faded = () => page.locator('[data-testid=finding].faded').count();
+  check('clicking a match fades the others', (await faded()) === 2 && (await page.locator('[data-testid=log-chip].faded').count()) === 1);
+  await page.locator('[data-testid=log-chip] .chip-name').first().click();
+  check('...and again brings them back', (await faded()) === 0);
+
+  console.log('Timeline under the pages');
+  const tl = (await page.locator('[data-testid=page-timeline]').boundingBox())!;
+  const lane = await state<{ bounds: [number, number]; x0: number; x1: number }>(page, 's.timelinePage()');
+  const xAt = (t: number) => tl.x + lane.x0 + ((t - lane.bounds[0]) / (lane.bounds[1] - lane.bounds[0])) * (lane.x1 - lane.x0);
+  await page.mouse.move(xAt(30), tl.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(xAt(50), tl.y + 40, { steps: 4 });
+  await page.mouse.up();
+  check('dragging it moves the time', near(await cursor(), 50), String(await cursor()));
+  await page.locator('[data-testid=finding-badge]:not(.err)').first().click();
+  check('its badges go to what stands out', near(await cursor(), 48, 1), String(await cursor()));
+  await page.locator('[data-testid=play-btn]').click();
+  await page.waitForTimeout(600);
+  await page.locator('[data-testid=play-btn]').click();
+  const played = await cursor();
+  check('play runs from there, and the same button stops it', played !== null && played > 48.3 && !(await state<boolean>(page, 's.timeStore.get().playing')), String(played));
+
+  console.log('Was power OK?');
+  await page.locator('[data-testid=show-why]').first().click();
+  await page.waitForSelector('[data-testid=power-view] [data-testid=power-bars]');
+  await page.waitForTimeout(500);
+  check('Show why opens Was power OK? at the brownout', near(await cursor(), 79), String(await cursor()));
+  check('the title answers it', /^No, Match 2.s elevator drew 231 A$/.test(await title()), await title());
+  const bars = await page.locator('[data-testid=power-bars]').innerText();
+  check('what drew the current, biggest first, with no setup needed', /^Elevator\s+231 A/.test(bars.trim()), bars);
+  check('...beside what the mechanism was told to do', /Target\s+0\.00 m[\s\S]*Position\s+0\.00 m/.test(await page.locator('[data-testid=power-asked]').innerText()));
+  check('there is no line of explanation under the titles', (await page.locator('[data-testid=power-view] .hint').count()) === 0);
+  const info = page.locator('[data-testid=power-asked] [data-testid=info]');
+  await info.hover();
+  await page.waitForTimeout(200);
+  const tip = page.locator('.info-tip');
+  const tipBox = await tip.boundingBox();
+  const inner = (await page.evaluate('[innerWidth, innerHeight]')) as [number, number];
+  check(
+    'what needs explaining shows on hovering the i, fully on screen',
+    (await tip.innerText()).includes('points to a jam') && !!tipBox && tipBox.x >= 0 && tipBox.x + tipBox.width <= inner[0] && tipBox.y + tipBox.height <= inner[1],
+  );
+  await page.mouse.move(400, 400);
+  await page.waitForTimeout(250);
+  check('...and goes away again', (await tip.count()) === 0);
+  await info.focus();
+  await page.waitForTimeout(150);
+  check('...and works from the keyboard', (await tip.count()) === 1);
+  await info.evaluate((el) => (el as unknown as { blur: () => void }).blur());
+  await page.locator('[data-testid=power-range] button', { hasText: 'Whole match' }).click();
+  await page.waitForTimeout(200);
+  check('Whole match shows all of it', (await page.locator('[data-testid=power-range] button[aria-pressed=true]').innerText()) === 'Whole match');
+  await page.locator('[data-testid=see-robot]').click();
+  await page.waitForTimeout(400);
+  check(
+    'See the robot opens What was it doing? at that moment',
+    (await state<string>(page, 's.sessionStore.get().view')) === 'video' && near(await cursor(), 79),
+  );
+}
+
 async function main() {
   // ------------------------------------------------------------------ session 1
   console.log('Session 1: two logs from the command line');
   let { app, page, errors } = await launch(logs.flatMap((l) => ['--open', l]));
   await waitLogs(page, 2);
 
-  console.log('Header');
-  check('logo removed', (await page.locator('.brand').count()) === 0 && !(await page.locator('.header').innerText()).includes('Brownout'));
-  check(
-    'sidebar toggle is the first header control, drawn as an icon',
-    (await page.locator('.header > *').first().locator('svg.icon').count()) === 1 &&
-      (await page.locator('.header > *').first().getAttribute('aria-label')) === 'Sidebar',
-  );
-  check('every header button has an icon or a text label', (await page.locator('.header svg.icon').count()) >= 8);
+  await pagesSection(page);
+
+  console.log('Workbench bar');
+  await page.locator('[data-testid=view-panels]').click();
+  await page.waitForTimeout(500);
+  {
+    const widths = (await page.evaluate(`[...document.querySelectorAll('.grid-wrap .dv-groupview')].map(e => Math.round(e.getBoundingClientRect().width))`)) as number[];
+    check('the layout made while the grid was hidden shares the room evenly', widths.length === 4 && widths.every((w) => w > 300), widths.join());
+  }
+  check('logo removed', (await page.locator('.brand').count()) === 0 && !(await page.locator('.rail').innerText()).includes('Brownout'));
   check('no emoji or symbol characters in the main view', (await pictographs(page)) === '', await pictographs(page));
-  check('no Demo button in the header', (await page.locator('.header button', { hasText: /^Demo$/ }).count()) === 0);
   check(
     'the menu bar stays hidden until Alt is pressed',
     await app.evaluate(({ BrowserWindow }) => {
@@ -145,10 +252,10 @@ async function main() {
       return process.platform === 'darwin' || (w.isMenuBarAutoHide() && !w.isMenuBarVisible());
     }),
   );
-  await page.locator('.header > button').first().click();
-  check('hamburger hides the sidebar', (await page.locator('.sidebar').count()) === 0);
-  await page.locator('.header > button').first().click();
-  check('hamburger shows it again', (await page.locator('.sidebar').count()) === 1);
+  await page.locator('[data-testid=sidebar-toggle]').click();
+  check('the field list button hides the list', (await page.locator('.sidebar').count()) === 0);
+  await page.locator('[data-testid=sidebar-toggle]').click();
+  check('...and shows it again', (await page.locator('.sidebar').count()) === 1);
 
   console.log('Field search by type, wider sidebar');
   {
@@ -317,11 +424,12 @@ async function main() {
   }
 
   await page.locator('[data-testid=file-menu]').click();
-  check('the File menu is fully visible', (await menuState(page)) === 'ok', await menuState(page));
-  check('no emoji in the File menu', (await pictographs(page)) === '', await pictographs(page));
+  check('the menu beside Open logs is fully visible', (await menuState(page)) === 'ok', await menuState(page));
+  check('no emoji in it', (await pictographs(page)) === '', await pictographs(page));
   check(
-    'File menu lists Open and Export CSV',
-    (await page.locator('.menu .menu-item', { hasText: 'Open logs' }).count()) === 1 &&
+    'the menu beside Open logs lists the exports, the report and lining matches up',
+    (await page.locator('.menu .menu-item', { hasText: 'Match report' }).count()) === 1 &&
+      (await page.locator('.menu .menu-item', { hasText: 'Auto start' }).count()) === 1 &&
       (await page.locator('.menu .menu-item', { hasText: 'Export CSV' }).count()) === 1,
   );
   await page.keyboard.press('Escape');
@@ -679,7 +787,7 @@ async function main() {
   const gp = () =>
     state<{ yLeft?: [number, number] | null; yRight?: [number, number] | null }>(
       page,
-      `Object.values(s.panelStore.get().panels).find(p => p.type === 'graph')`,
+      `Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'graph' \&\& !k.startsWith('view:'))[1]`,
     );
   let g = await gp();
   check('wheel on the plot zooms the value axes', !!g.yLeft && !!g.yRight, JSON.stringify(g.yLeft));
@@ -728,7 +836,7 @@ async function main() {
   if (field) {
     await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2);
     await page.mouse.wheel(0, -400);
-    const fz = await state<number>(page, `Object.values(s.panelStore.get().panels).find(p => p.type === 'field').zoom`);
+    const fz = await state<number>(page, `Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'field' \&\& !k.startsWith('view:'))[1].zoom`);
     check('wheel zooms the field', fz > 1, String(fz));
     check(
       'Fit becomes available once zoomed, without lighting up',
@@ -736,12 +844,12 @@ async function main() {
         !(await page.locator('[data-testid=field-fit]').first().getAttribute('class'))!.includes('active'),
     );
     await page.mouse.dblclick(field.x + field.width / 2, field.y + field.height / 2);
-    check('double-click fits it again', (await state<number>(page, `Object.values(s.panelStore.get().panels).find(p => p.type === 'field').zoom`)) === 1);
+    check('double-click fits it again', (await state<number>(page, `Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'field' \&\& !k.startsWith('view:'))[1].zoom`)) === 1);
     // zoom out past the whole field and drag it off to the side: nothing snaps back by itself
     const fieldView = () =>
       state<{ zoom?: number; center?: [number, number] }>(
         page,
-        `(() => { const p = Object.values(s.panelStore.get().panels).find(p => p.type === 'field'); return { zoom: p.zoom, center: p.center }; })()`,
+        `(() => { const p = Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'field' \&\& !k.startsWith('view:'))[1]; return { zoom: p.zoom, center: p.center }; })()`,
       );
     await page.mouse.move(field.x + field.width / 2, field.y + field.height / 2);
     await page.mouse.wheel(0, 600);
@@ -771,7 +879,7 @@ async function main() {
   await page.keyboard.press('Enter');
   check(
     'threshold dialog adds a line',
-    (await state<number[]>(page, `Object.values(s.panelStore.get().panels).find(p => p.type === 'graph').thresholds`)).includes(9.5),
+    (await state<number[]>(page, `Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'graph' \&\& !k.startsWith('view:'))[1].thresholds`)).includes(9.5),
   );
   check('choosing a control in the overflow menu closes the menu', (await page.locator('.ov-menu').count()) === 0);
   await page
@@ -787,11 +895,11 @@ async function main() {
 
   console.log('Compact view');
   const toolbarHeights = () =>
-    page.evaluate(`[...document.querySelectorAll('.toolbar, .transport, .header')].map(e => Math.round(e.getBoundingClientRect().height))`) as Promise<
+    page.evaluate(`[...document.querySelectorAll('.toolbar, .transport')].map(e => Math.round(e.getBoundingClientRect().height))`) as Promise<
       number[]
     >;
   check(
-    'toolbars, header and timeline bar are one row each',
+    'toolbars and the timeline bar are one row each',
     (await toolbarHeights()).every((x) => x <= 40),
     (await toolbarHeights()).join(','),
   );
@@ -800,6 +908,16 @@ async function main() {
     ((await page.evaluate(`Math.round(document.querySelector('.graph-panel .field-strip').getBoundingClientRect().height)`)) as number) <= 60 &&
       (await page.locator('.graph-panel .field-strip [data-testid=fchip]').count()) >= 1,
   );
+  // at some widths the strip's "+N more" label used to change its own width forever and take the whole window down
+  await page.evaluate(`(async () => {
+    const strip = document.querySelector('.graph-panel .field-strip');
+    for (let w = 160; w <= 560; w += 2) {
+      strip.style.width = w + 'px';
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    strip.style.width = '';
+  })()`);
+  check('a field strip settles at every width', errors.length === 0 && (await page.locator('.rail').count()) === 1, errors.slice(0, 1).join());
   await page.evaluate(`window.__brownout.settingsStore.set({ compact: true })`);
   await page.waitForTimeout(300);
   check('compact view keeps the field strip', (await page.locator('.graph-panel .field-strip [data-testid=fchip]').count()) >= 1);
@@ -823,22 +941,21 @@ async function main() {
   const narrowW = (await page.evaluate('window.innerWidth')) as number;
   if (narrowW <= 980) {
     check('a narrow window hides the sidebar', (await state<boolean>(page, 's.sessionStore.get().sidebarOpen')) === false);
-    check('...and switches the header to compact', (await page.locator('.header.compact').count()) === 1);
+    check(
+      '...and the left column keeps only its icons, colors and match numbers',
+      ((await page.locator('.rail').boundingBox())?.width ?? 999) < 60 && (await page.locator('.rail .chip-number').first().isVisible()),
+    );
     check(
       '...with everything still on one row',
       (await toolbarHeights()).every((x) => x <= 40),
       (await toolbarHeights()).join(','),
     );
-    await page.locator('[data-testid=header-more]').click();
-    check('the header overflow menu is fully visible', (await menuState(page)) === 'ok', await menuState(page));
-    check(
-      'the header overflow menu holds alignment and Potato mode',
-      (await page.locator('.ov-menu .tool-select').count()) >= 1 && (await page.locator('.ov-menu .tool-btn', { hasText: 'Potato mode' }).count()) === 1,
-    );
+    await page.locator('[data-testid=file-menu]').click();
+    check('the menu beside Open logs is fully visible there too', (await menuState(page)) === 'ok', await menuState(page));
     await page.screenshot({ path: resolve(outDir, 'ui-narrow.png') });
     await page.keyboard.press('Escape');
   } else console.log(`  (window could not be resized here: ${narrowW}px, narrow-window checks skipped)`);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1500, 920));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1724, 920));
   await page.waitForTimeout(500);
   await page.evaluate(`window.__brownout.sessionStore.set({ sidebarOpen: true })`);
   await page.waitForTimeout(300);
@@ -848,12 +965,12 @@ async function main() {
   await page.mouse.click(g2.x + 120, g2.y + 9);
   check(
     'clicking the legend strip opens the full legend',
-    (await state<boolean>(page, `!!Object.values(s.panelStore.get().panels).find(p => p.type === 'graph').legendOpen`)) === true,
+    (await state<boolean>(page, `!!Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'graph' \&\& !k.startsWith('view:'))[1].legendOpen`)) === true,
   );
   await page.mouse.click(g2.x + 120, g2.y + 9);
   check(
     '...and closes it again',
-    (await state<boolean>(page, `!!Object.values(s.panelStore.get().panels).find(p => p.type === 'graph').legendOpen`)) === false,
+    (await state<boolean>(page, `!!Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'graph' \&\& !k.startsWith('view:'))[1].legendOpen`)) === false,
   );
 
   console.log('Multi-select, folder drag and favorites');
@@ -1157,27 +1274,13 @@ async function main() {
   console.log('Power by subsystem');
   const presetBeforeViews = await presetText(page);
   await page.locator('[data-testid=power-btn]').click();
+  await page.locator('[data-testid=power-mode] button', { hasText: 'Every number' }).click();
   await page.waitForSelector('.power-panel');
-  check('the Power button opens the Power view with the power report', (await page.locator('[data-testid=power-view] .power-panel').count()) === 1);
+  check('Every number shows the full power report', (await page.locator('[data-testid=power-view] .power-panel').count()) === 1);
   check(
-    '...the panel grid steps aside, and Add panel with it',
-    // Add panel keeps its room (hidden) so the header does not shift, but it can't be seen or clicked
-    !(await page.locator('.grid-wrap').isVisible()) && !(await page.locator('[data-testid=add-panel]').isVisible()),
+    '...the panel grid and its bar are not there',
+    !(await page.locator('.grid-wrap').isVisible()) && (await page.locator('[data-testid=add-panel]').count()) === 0,
   );
-  check(
-    '...and above the report, current stacked by subsystem: with none set up, motors grouped by folder, and the battery voltage',
-    (await page.locator('[data-testid=power-graph] canvas').count()) === 1 &&
-      (await page.locator('[data-testid=power-graph-legend]').innerText()).includes('Grouped by folder'),
-    await page.locator('[data-testid=power-graph-legend]').innerText(),
-  );
-  {
-    const legend = await page.locator('[data-testid=power-graph-legend]').innerText();
-    check(
-      '...its names are the folders, plus Not assigned and the battery',
-      ['Elevator', 'Intake', 'Shooter', 'Not assigned', 'Battery voltage'].every((n) => legend.includes(n)),
-      legend,
-    );
-  }
   check('with no subsystems it explains what to do', (await page.locator('[data-testid=subsystems-empty]').count()) === 1);
   await page.locator('[data-testid=subsystems-empty] .btn').click();
   await page.waitForSelector('[data-testid=subsystem-editor]');
@@ -1280,18 +1383,6 @@ async function main() {
     'current per subsystem becomes graphable fields',
     (await state<number>(page, `s.sessionStore.get().logs[0].fields.filter(f => f.key.startsWith('/Brownout/Subsystems/')).length`)) === 5,
   );
-  check('the stacked graph now uses the subsystems', !(await page.locator('[data-testid=power-graph-legend]').innerText()).includes('Grouped by folder'));
-  await page.locator('[data-testid=power-graph-chip]', { hasText: 'Drive' }).click();
-  await page.waitForTimeout(300);
-  check(
-    'clicking a subsystem splits its band into its motors, and again joins them',
-    (await state<string | null>(page, 's.powerGraphStore.get().split')) === 'drive' &&
-      (await page.locator('[data-testid=power-graph-chip].on').innerText()).includes('Drive'),
-    String(await state<string | null>(page, 's.powerGraphStore.get().split')),
-  );
-  await page.locator('[data-testid=power-graph-chip]', { hasText: 'Drive' }).click();
-  await page.waitForTimeout(200);
-  check('...and joins them again', (await page.locator('[data-testid=power-graph-chip].on').count()) === 0);
   check('no emoji in the power report', (await pictographs(page)) === '', await pictographs(page));
   await page.screenshot({ path: resolve(outDir, 'ui-power.png') });
   await page.evaluate(`window.__brownout.timeStore.set({ selection: [0, 15] })`);
@@ -1565,7 +1656,7 @@ async function main() {
       `${withPic.length} vs ${withoutPic.length} bytes`,
     );
     await page.evaluate(
-      `(() => { const s = window.__brownout; const [id] = Object.entries(s.panelStore.get().panels).find(([, p]) => p.type === 'field'); s.panelStore.set(st => ({ panels: { ...st.panels, [id]: { ...st.panels[id], showImage: true } } })); })()`,
+      `(() => { const s = window.__brownout; const [id] = Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === 'field' && !k.startsWith('view:')); s.panelStore.set(st => ({ panels: { ...st.panels, [id]: { ...st.panels[id], showImage: true } } })); })()`,
     );
   }
   // a team's own field picture: a WPILib / PathWeaver field JSON next to its image
@@ -1718,7 +1809,7 @@ async function main() {
     // one log, the panel maximized: room for a callout beside every control
     await page.locator('.controller-panel').first().hover();
     await page.locator('.panel-frame:has(.controller-panel) [data-testid=panel-maximize]').first().click();
-    const pid = await state<string>(page, `Object.keys(s.panelStore.get().panels).find((k) => s.panelStore.get().panels[k].type === 'controller')`);
+    const pid = await state<string>(page, `Object.keys(s.panelStore.get().panels).find((k) => s.panelStore.get().panels[k].type === 'controller' && !k.startsWith('view:'))`);
     const logId = await state<string>(page, 's.sessionStore.get().logs[0].id');
     await page.evaluate(
       `(() => { const s = window.__brownout; s.panelStore.set((st) => ({ panels: { ...st.panels, [${JSON.stringify(pid)}]: { ...st.panels[${JSON.stringify(pid)}], source: ${JSON.stringify(logId)} } } })); })()`,
@@ -2297,7 +2388,7 @@ async function main() {
   );
   {
     // the panel's picture zooms around the pointer, drags, and double-click fits
-    const vid = await state<string>(page, 'Object.entries(s.panelStore.get().panels).find(([, p]) => p.type === "video")[0]');
+    const vid = await state<string>(page, 'Object.entries(s.panelStore.get().panels).find(([k, p]) => p.type === "video" && !k.startsWith("view:"))[0]');
     const view = () => state<{ zoom?: number; center?: [number, number] }>(page, `s.panelStore.get().panels['${vid}']`);
     const box = (await page.locator('[data-testid=video-frame]').boundingBox())!;
     const at = { x: box.x + box.width * 0.75, y: box.y + box.height * 0.25 };
@@ -2459,7 +2550,7 @@ async function main() {
   check('the videos folder is set in Settings', (await page.locator('[data-testid=video-folder]').innerText()).includes('ui-videos'));
   await page.keyboard.press('Escape');
   await page.evaluate(
-    `(() => { const s = window.__brownout; const ps = s.panelStore.get().panels; const id = Object.keys(ps).find(k => ps[k].type === 'video'); s.panelStore.set({ panels: { ...ps, [id]: { ...ps[id], logId: s.sessionStore.get().logs[1].id } } }); })()`,
+    `(() => { const s = window.__brownout; const ps = s.panelStore.get().panels; const id = Object.keys(ps).find(k => ps[k].type === 'video' && !k.startsWith('view:')); s.panelStore.set({ panels: { ...ps, [id]: { ...ps[id], logId: s.sessionStore.get().logs[1].id } } }); })()`,
   );
   await page.waitForSelector('[data-testid=video-suggestion]');
   const suggestions = await page.locator('[data-testid=video-suggestion]').allInnerTexts();
@@ -2585,13 +2676,15 @@ async function main() {
   await page.keyboard.press('Escape');
 
   console.log('Potato mode');
+  await page.locator('[data-testid=file-menu]').click();
   await page.locator('[data-testid=potato-btn]').click();
-  check('header toggle turns Potato mode on', await state<boolean>(page, 's.settingsStore.get().potato'));
+  check('its menu item turns Potato mode on', await state<boolean>(page, 's.settingsStore.get().potato'));
   await page.mouse.move(graph.x + graph.width / 2, graph.y + graph.height / 2);
   check('no hover readouts in Potato mode', (await state<number | null>(page, 's.timeStore.get().hover')) === null);
   const ratio = await page.evaluate(`(() => { const c = document.querySelector('.canvas-host canvas'); return c.width / c.clientWidth; })()`);
   check('canvases drop to 1× resolution', Math.abs((ratio as number) - 1) < 0.02, String(ratio));
   await page.screenshot({ path: resolve(outDir, 'ui-potato.png') });
+  await page.locator('[data-testid=file-menu]').click();
   await page.locator('[data-testid=potato-btn]').click();
   await page.evaluate(`window.__brownout.settingsStore.set({ theme: 'dark' })`);
 
@@ -2668,11 +2761,23 @@ async function main() {
     ),
   );
   await page.locator('[data-testid=power-btn]').click();
+  await page.locator('[data-testid=power-mode] button', { hasText: 'Every number' }).click();
   await page.waitForSelector('[data-testid=brownout-card]');
   check(
     'the power report is ready without any setup',
     (await page.locator('[data-testid=brownout-card]').first().innerText()).includes('Biggest draw: Elevator'),
   );
+  await page.locator('[data-testid=power-mode] button', { hasText: 'Summary' }).click();
+  await page.locator('[data-testid=power-bar]', { hasText: 'Drive' }).click();
+  await page.waitForTimeout(300);
+  check(
+    'clicking a mechanism lists its motors',
+    (await page.locator('.bar-row.motor').count()) >= 8 && (await state<string | null>(page, 's.powerSplitStore.get().split')) !== null,
+  );
+  await page.locator('[data-testid=power-bar]', { hasText: 'Drive' }).click();
+  await page.waitForTimeout(200);
+  check('...and joins them again', (await page.locator('.bar-row.motor').count()) === 0);
+  await page.screenshot({ path: resolve(outDir, 'ui-page-power.png') });
   await page.locator('[data-testid=view-panels]').click();
   check('the custom field picture persisted', (await state<number>(page, 's.sessionStore.get().customFields.length')) === 1);
   await page.locator('[data-testid=add-panel]').click();
@@ -2725,7 +2830,7 @@ async function main() {
   {
     const switchInVideo = await switchAt();
     check(
-      'the view switch stays put when the view changes (the Panels-only controls sit left of it)',
+      'the left column stays put when the page changes',
       !!switchInPanels && !!switchInVideo && Math.abs(switchInPanels.x - switchInVideo.x) < 1,
       JSON.stringify({ switchInPanels, switchInVideo }),
     );
@@ -2846,7 +2951,7 @@ async function main() {
     page2.on('console', (m) => {
       if (m.type() === 'error') errors2.push(m.text());
     });
-    await page2.waitForSelector('.header');
+    await page2.waitForSelector('.rail');
     check(
       'Ctrl+Shift+N opens a second window on the same logs, in the same order',
       (await loaded(page2, 3)) && JSON.stringify(await paths(page2)) === JSON.stringify(await paths(page)),
@@ -2898,7 +3003,7 @@ async function main() {
       'each window shows its own view (Video review in one, panels in the other)',
       (await state<string>(page2, 's.sessionStore.get().view')) === 'video' &&
         (await state<string>(page, 's.sessionStore.get().view')) === 'panels' &&
-        (await page2.title()).includes('Video review'),
+        (await page2.title()).includes('What was it doing?'),
       await page2.title(),
     );
     // closing a log in one window closes it in the other; the offset set in one shows in the other
@@ -2927,7 +3032,7 @@ async function main() {
   await page.locator('[data-testid=close-all-logs]').click();
   await page.waitForTimeout(300);
   check(
-    'the Close all button in the header closes every log, then goes away',
+    'the Close all button under the matches closes every log, then goes away',
     (await state<number>(page, 's.sessionStore.get().logs.length')) === 0 && (await page.locator('[data-testid=close-all-logs]').count()) === 0,
   );
   check('no renderer errors in session 3', errors.length === 0, errors.slice(0, 3).join(' | '));

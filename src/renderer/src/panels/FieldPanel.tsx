@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import { panelStore, updatePanel, type FieldSettings } from '../state/panels';
-import { sessionStore, currentSeason, allSeasons, type LogEntry } from '../state/session';
+import { sessionStore, isFaded, FADED, currentSeason, allSeasons, type LogEntry } from '../state/session';
 import { profileStore, profileById, type Layer } from '../state/profiles';
 import { camerasFor, tagsSeenTracksOn, setTagsSeenTracks } from '../lib/vision';
 import { drawLayers } from '../lib/robotDraw';
@@ -603,6 +603,8 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
 
   const readout: { color: string; log: string; text: string }[] = [];
   for (const log of logs) {
+    // a match picked in the left column fades the others here too
+    ctx.globalAlpha = isFaded(log.id) ? FADED : 1;
     const raw = tCursor - log.offset;
     const profile = profileById(log.profileId);
     const hiddenParts = new Set(settings.hiddenParts ?? []);
@@ -801,6 +803,7 @@ function drawField(dc: DrawContext, id: string, viewRef: React.MutableRefObject<
       }
     }
   }
+  ctx.globalAlpha = 1;
 
   // Camera readout, bottom left
   if (readout.length) {

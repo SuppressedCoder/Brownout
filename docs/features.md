@@ -2,7 +2,7 @@
 
 _For team members using Brownout and for whoever works on it next (people or AI agents). Most of the app explains itself, but some features only show up if you know the gesture, the key or the menu, and some panels only work once the robot code logs the right thing. Both are covered here. Keep this file complete: anything added to the app gets a line here and, if it is a gesture or a key, a line in the in-app help sheet (`components/Help.tsx`)._
 
-Last brought up to date: 2026-11-17 (after pull request #14).
+Last brought up to date: 2026-12-25 (the new interface, part one: left column, What happened?, Was power OK?).
 
 **This guide is inside the app:** press **F1**, or **?** and the **Guide** tab. It has a contents list and a search box, and panels that are missing data link straight to their part of it ("How to log this, in the guide").
 
@@ -12,36 +12,43 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 
 ## 1. Getting logs in
 
-- **Open logs:** File, Open logs (Ctrl+O), or drag `.wpilog` files onto the window from anywhere. Several at once is normal: comparing matches is what Brownout is for.
-- **Demo logs:** Settings, Demo logs loads three made-up 2026 matches (NYROC Q12, Q18, Q23) with their own robot profile. Q18 has a brownout and a camera dropout; Q12 has a bad camera reading and the position snap that follows it. Good for trying everything below.
+- **Open logs:** **Open logs** at the top of the left column (Ctrl+O), or drag `.wpilog` files onto the window from anywhere. Several at once is normal: comparing matches is what Brownout is for.
+- **Demo logs:** **Example matches** on the start page, or Settings, Demo logs, loads three made-up 2026 matches (NYROC Q12, Q18, Q23) with their own robot profile. Q18 has a brownout and a camera dropout; Q12 has a bad camera reading and the position snap that follows it. Good for trying everything below.
 - **Last session:** the logs you had open come back on the next launch (Settings, General, "Reopen the last session's logs" turns it off).
 - **Command line** (desktop and dev builds): `--open <file.wpilog>` (repeatable), `--demo`, `--preset <id>` (`quick`, `power`, `autos`, `compare`, `code`, `replay`), `--screenshot <png>`.
 - **Browser build** (`npm run web`): the same interface in a browser, opening files you drop or pick. It cannot reopen files by path (no session restore) and does not offer match videos.
 
 ## 2. Common jobs, step by step
 
-### 2.1 Why did the robot brown out? (the Power view)
+### 2.1 Why did the robot brown out? (Was power OK?)
 
-1. Open the match's log. Press **P**, or click **Power** in the header.
-2. **The graph across the top** is **current stacked by subsystem**: one colored band per subsystem (the colors of the table below), so the top edge is the robot's total current and each band's height is what that subsystem drew. "Not assigned" (gray) is on top when the total current is logged. Battery voltage is the plain line on the right axis, with the brownout threshold dashed red; red lines mark brownouts. **Hover** for every band's current and the voltage at that moment. **Click a band, or its name above the graph, to split that subsystem into its motors**, and again to join them. Until subsystems are set up, motors are grouped by the folder their current is logged in ("Grouped by folder" above the graph). A log with no motor currents shows battery voltage and total current as lines instead. With several logs, each gets its own lane.
-3. **The report below it** has, from top to bottom:
+1. Open the match's log. **What happened?** opens by itself and names the brownout at the top. Click **Show why** beside it, or **Was power OK?** in the left column (P or Ctrl+3).
+2. **The title answers the question**, with what drew the current: "No, Match 2's elevator drew 231 A". Below it:
+   - **battery voltage** around the brownout, with the brownout shaded and the brownout voltage dashed, and under it **the current of each mechanism, stacked**, so the top edge is the robot's total. **Whole match** shows all of it. With several brownouts, each has its own button. **Point** at a chart for the numbers at that moment;
+   - on the right, **what each mechanism drew at that moment**, biggest first. Click one with an arrow to split it into its motors, here and in the chart, and again to join them;
+   - **what that mechanism was told to do** then: its target, where it was, and the commands running. A mechanism that draws a lot of current while already at its target points to a jam, a short or a bad motor;
+   - **every match** beside it, and the **battery** (internal resistance and energy used).
+   - **See the robot at 1:19** opens What was it doing? at that moment.
+
+   Mechanisms work with no setup: until they are set up, motors are grouped by the folder their current is logged in. Whatever the log lacks says **Not in this log**, with the line of robot code that logs it.
+3. **Every number** (top right) shows the full power report. From top to bottom:
    - **the summary, one line per log:** energy used (with the average current), peak current and lowest voltage (click either to go there), brownouts, battery resistance;
    - **where the energy went:** each subsystem, and under it **each of its motors** (every PDH/PDP channel and every current field assigned to it), with its energy, a bar for its share of everything the robot used, its average current while enabled and its peak (click the peak to go there). With several logs, each gets its own columns. Click a subsystem to fold its motors; a subsystem with one motor names it on its line. **Double-click a motor to name it** ("Front left drive" instead of "Channel 3"); the name is saved in the robot profile and used in the brownout cards too. "Not assigned" is the measured total minus every motor listed;
    - **one card per brownout:** when it happened, how low the voltage went, **the motors drawing the most at the dip**, and what each subsystem drew at the dip and over the half second before it. This needs power subsystems (step 4);
    - **the deepest voltage dips** and who was drawing at each;
    - **battery health:** the battery's internal resistance and a rating.
 4. **Tell Brownout which motors make which mechanism** (once per robot; it is saved in the robot profile):
-   1. click **Subsystems** (or "Set up subsystems" in the empty report);
+   1. click **Mechanisms** (or "Set up subsystems" in the empty report);
    2. click **Suggest**: motor current fields are grouped by folder (`Subsystems/Elevator/...` becomes Elevator), supply current preferred over stator current;
    3. check the groups and rename them. Add a subsystem for anything missed, and give each one PDH/PDP channels (each shows its peak current) or current fields;
    4. click Done. The cards now say things like "Biggest draw: Elevator 231 A".
-5. **Narrow it down:** Shift-drag a part of the timeline, then turn on **Follow selection**: the numbers cover only that part.
+5. **Narrow it down:** in the Workbench, add a **Power** panel, Shift-drag a part of the timeline, then turn on **Follow selection**: the numbers cover only that part.
 6. **Follow a battery across matches:** type its label (B7, say) in battery health for each log. Brownout keeps a history per battery, so a battery whose resistance keeps rising shows up.
 7. **The robot must log** battery voltage, and ideally total current and PDH channel currents (section 8, Power). Without voltage, Brownout says brownouts are unknown instead of guessing. Energy is then estimated at 12 V and labeled so.
 
-### 2.2 Watch the match video next to the field (the Video review view)
+### 2.2 Watch the match video next to the field (What was it doing?)
 
-1. Open the log. Press **Ctrl+2**, or click **Video** in the header.
+1. Open the log. Click **What was it doing?** in the left column, or press **Ctrl+2**.
 2. The screen splits in two, side by side at the same height: **the video on the left, the 2D field on the right**. Below them is the list of **moments to check**.
 3. **Choose the video** with the left side's **Choose video**. If its name says the match (`Q12.mp4`), Brownout may already have offered it (section 11).
 4. **Sync it once** in the sync view that opens:
@@ -58,9 +65,9 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 
 ### 2.3 Compare matches side by side
 
-1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each gets a simple name, **Match 1, Match 2, Match 3** in the order you opened them, which the panels, tables and timeline use; its chip in the header also shows its full name from the file ("NYROC Q12"), and the match report uses the full name. Each also gets its own color, shown on its chip. Log colors are never used for anything else, so a color on screen always means a log.
-2. **Line them up:** **Align** in the header, **Auto start** (the default) puts t = 0 at the start of auto in every log. To fix a small offset by eye, **Alt-drag that log's lane** on the timeline.
-3. **Pick the layout:** Preset, **Compare Matches** gives:
+1. **Open all the matches** (Ctrl+O, pick several, or drop them in). Each gets a simple name, **Match 1, Match 2, Match 3** in the order you opened them, which the panels, tables and timeline use; the left column also shows its full name from the file ("NYROC Q12"), and the match report uses the full name. Each also gets its own color, shown beside its name. Log colors are never used for anything else, so a color on screen always means a log.
+2. **Line them up:** the menu beside **Open logs**, Line the matches up by: **Auto start** (the default) puts t = 0 at the start of auto in every log. To fix a small offset by eye, **Alt-drag that log's lane** on the timeline.
+3. **Look at What happened? first:** its **Side by side** table has the numbers that matter, with the match that stands apart from the others in bold and a dot per match showing how far apart they are. Click a value to go to that moment. For more, open the **Workbench** and pick the **Compare Matches** layout:
    - **Compare matches table:** one row per log: event, match, alliance, auto routine, code version, time enabled, minimum and average voltage, brownouts, peak current, energy, battery resistance, loop overruns, errors, position vs vision findings, path errors. Click a value to go to that moment. The **Spread** row at the bottom (highest minus lowest) is the one to read first, and a value past a limit (a minimum below the brownout threshold, any brownout or error) is red. **+ Field** (under its tab) adds min, mean and max columns for any number, over enabled, auto, teleop or the whole log;
    - **an overlaid battery graph:** every log on the same axes, in its own color;
    - **the 2D field** with every log's robot, and a long trail so whole paths overlay;
@@ -70,7 +77,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
    - **Stacked:** one lane per log, one under the other: true side by side;
    - **Difference:** the first log minus the second, to see exactly where two runs differ.
 5. **Compare autos on the field:** Display, **Normalize alliance** flips red-alliance runs onto the blue side so they overlay.
-6. **Show or hide a log** by clicking its colored dot in the header. **Make a log the reference** by clicking its name (it gets a star): alignment and the mode shading follow it.
+6. **Show or hide a log** by clicking its colored square in the left column. **Click its name to fade the others**, and again to bring them back. **Make a log the reference** in the menu beside Open logs, First match: alignment and the mode shading follow it.
 
 ### 2.4 Check an autonomous routine
 
@@ -84,7 +91,7 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 
 1. Open a 2D field (Quick Look has one). Display, **Cameras**: for each camera a line to every AprilTag it sees, the tag lit up with its ID, a ghost robot where the camera thinks the robot is, and a readout of how far that is from the logged pose.
 2. Display, **Tags-seen tracks on the timeline**: one row per camera showing which tags it saw, and gaps where it saw none.
-3. **Where vision and the robot's position disagree** is found for you (section 10): look for the target icons on the timeline's Events row, the Moments list in Video review, or the "Position vs vision" column in Compare Matches. Each one says what was running ("Robot position jumped 0.58 m during AutoAlign").
+3. **Where vision and the robot's position disagree** is found for you (section 10): look for the target icons on the timeline's Events row, the Moments list in What was it doing?, or the "Position vs vision" column in Compare Matches. Each one says what was running ("Robot position jumped 0.58 m during AutoAlign").
 4. Cameras with odd field names: Display, **Set up cameras** to pick each camera's fields and where it is mounted.
 
 ### 2.6 Tune a mechanism (an elevator, an arm, a shooter)
@@ -115,32 +122,33 @@ Last brought up to date: 2026-11-17 (after pull request #14).
 - Loop overruns are events on the timeline (clock icon); each names its slowest part when the log says.
 - **Console:** type a word to filter, `!word` to hide lines with it, click a line to go there.
 
-## 3. The header
+## 3. The left column
 
-From left to right:
+The same on every page. From top to bottom:
 
-- **Sidebar button** (Ctrl+B): shows or hides the field list.
-- **File menu:** open logs, export CSV, copy panel as image, match report (PDF), close all logs.
+- **Open logs** (Ctrl+O), and beside it a **menu** with what is needed now and then: match report (PDF), export CSV, copy a panel as an image, **Line the matches up by** (section 4), **First match** (the reference: matches are lined up to it, and its auto and teleop shade the graphs), Potato mode, and close all logs.
+- **The matches**, one row each:
+  - **click the name** to fade the other matches, on the pages, the graphs and the field; click it again to bring them back;
+  - **click the colored square** to hide or show that match everywhere;
+  - **the cross** closes it;
+  - the row shows the simple name (Match 1) and the full name from the file (NYROC Q12). **Hover** for the file name and size.
+- **Close all**, under the matches when two or more are open.
+- **The pages:** What happened?, Was power OK? (the red number is how many brownouts there were), What was it doing?, then Workbench and Robot setup. The filled one is the page you are on. See section 9.
+- **Settings** (Ctrl+,) and **Help**: this guide, the shortcuts and tips (?, or F1 for the guide).
+
+On a narrow window, or in compact view, the column keeps only its icons, colors and match numbers.
+
+Also:
+
+- **A small i** beside a title or a number means there is something worth explaining. Point at it, or tab to it, to read it.
 - **The menu bar** (File, Edit, View, Panels, Robot, Window, Help) is hidden on Windows and Linux: press **Alt** to show it. Everything in it is also in the app, except Reload, Developer Tools, the app's own zoom and full screen (View menu) and the list of open windows (Window menu). Alt-drag gestures do not open it.
 - **Undo and redo** (Ctrl+Z, Ctrl+Shift+Z, or the Edit menu): take back what you changed: panels added, removed, moved or set up, timeline tracks, logs opened or closed (a closed log opens again from its file), offsets, colors, hidden logs, the alignment mode, bookmarks and robot profiles. Moving around in time (cursor, zoom, playback) is not undone. Each step is one change you made; a toast says what was undone. In a text box, Ctrl+Z undoes your typing instead.
-- **Log chips**, one per open log, in its color:
-  - **click the colored dot** to hide or show that log everywhere;
-  - the chip shows the simple name (Match 1) and the full name from the file (NYROC Q12; hidden in compact view);
-  - **click the name** to make it the _primary_ log (the alignment reference, and the log whose modes shade the graphs). The primary log has a star;
-  - **the close button** closes it;
-  - **hover** for the file name, size and alignment offset.
-- **Close all**, next to the log chips when two or more logs are open, closes every log at once (also in the File menu).
-- **View switch: Panels, Video, Power, Robot** (Ctrl+1, Ctrl+2, Ctrl+3, Ctrl+4): one row of four words in the header, the view you are in filled. The words stay in compact view. See section 9; Robot setup is section 12.
-- **Align:** how logs are lined up (section 4).
-- **Preset menu** and **Add panel** (only in the Panels view, section 7).
-- **Potato mode**, **Settings** (Ctrl+,), and the **help** button: this guide and the shortcuts and tips (?, or F1 for the guide).
-
-On a narrow window the labels turn into icons and the less-used controls move into a three-dot menu at the end of the row. The same is true of every toolbar in the app.
+- Every toolbar in the app is one row: what does not fit moves into a three-dot menu at its end.
 
 ## 4. Time, alignment and comparing logs
 
 - **Every log keeps its own time.** Brownout lines logs up with one offset per log; changing the alignment never changes the data.
-- **Align menu (header):**
+- **Line the matches up by** (the menu beside Open logs):
   - **Auto start** (default): t = 0 when autonomous began in each log;
   - **Teleop start**;
   - **First enable** (AdvantageScope's rule);
@@ -227,9 +235,9 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 - A field you picked has a clear button on hover, which goes back to what Brownout finds by name. Ctrl+Z undoes a drop.
 - Where a panel takes several fields, they are **chips with + Field** at the end: drop on a chip to **swap** that field (it keeps its line and axis), on a chip's edge to **add it beside** (a line marks the spot), on + Field to add it at the end; or click + Field and type.
 
-## 7. Panels and the grid (the Panels view)
+## 7. Panels and the grid (the Workbench)
 
-- **Add panel** (header) adds any panel type. New panels open as tabs in the active group.
+- **Add panel** (top right) adds any panel type. New panels open as tabs in the active group.
 - **Panel numbers:** each panel's tab starts with its number in an outlined square, counted in reading order. The field list shows the same squares next to each field the panel shows.
 - **The strip under a tab** lists the panel's fields: chips with the line each is drawn with (and **L** or **R** for a graph's axis; click it to switch), and **+ Field**. Panels that show one field (Statistics, Commands) have one field box there instead. The 2D field's strip starts with what it draws from the robot profile (robot, path, cameras): click one to change it in Robot setup.
 - **The strip is one row.** When a panel has more fields than fit, the last chip that fits is shortened (its name loses the start of its folder first), the rest are left out, and right after the last chip comes **+N more** (or **All fields** when only + Field is cut off). Click it to open the panel's **options view**, which covers the window like the video sync view:
@@ -242,7 +250,7 @@ Everywhere Brownout asks for a field (Robot setup, Log info's field names, the s
 - **Copy a panel as a picture:** the picture button at its top right, or Ctrl+Shift+C for the active panel. **Shift-click** the button to save a PNG instead.
 - **Compact view:** narrow panels keep their most-used toolbar buttons and move the rest into a three-dot menu. Settings, General can force compact view everywhere.
 
-**Presets** are saved layouts (header, Preset menu):
+**Presets** are saved layouts (the **Layout** menu, top right):
 
 - **built-in:**
   - **Quick Look:** battery and current graph, 2D field, console, log info;
@@ -365,7 +373,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 
 ### Video
 
-- **For:** the match video, following the timeline. Also the left side of the Video review view.
+- **For:** the match video, following the timeline. Also the left side of What was it doing?
 - **Needs:** a video file (MP4 with H.264, or WebM); nothing in the log.
 - **Use:** Choose video, then sync it once. Section 11 has the whole of it.
 - **Zoom in on the picture** like the 2D field: the wheel zooms around the pointer, drag to move it (also past the edges), and **Fit** or a double-click shows the whole picture again. The zoom is kept with the panel; it never changes by itself.
@@ -381,7 +389,7 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 
 ### Power
 
-- **For:** what used the battery and what caused each brownout. It fills the bottom of the Power view, and section 2.1 walks through it.
+- **For:** what used the battery and what caused each brownout. It is what **Every number** shows on Was power OK?, and section 2.1 walks through it.
 - **Needs:**
   - **battery voltage:** AdvantageKit logs `SystemStats/BatteryVoltage` by itself; otherwise log `RobotController.getBatteryVoltage()` each loop;
   - **total current:** AdvantageKit with power distribution logging (`PowerDistribution/TotalCurrent`); otherwise log `PowerDistribution.getTotalCurrent()`;
@@ -416,11 +424,23 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
   - **logging health:** every signal Brownout recommends, with a check or a cross, why it matters and how to log it;
   - **Field names:** which field Brownout uses for each role (battery voltage, robot pose, swerve states, ...), in field boxes grouped like Robot setup's. Drop or type the right one if it guessed wrong; it is saved in the robot profile for every log from that robot.
 
-## 9. The views (header switch, or Ctrl+1, 2, 3, 4)
+## 9. The pages (left column, or H and Ctrl+1, 2, 3, 4)
 
-**Panels** (Ctrl+1): your grid of panels and presets. It stays as you left it while you are in the other views.
+**What happened?** (H): the first page, for what to look at first.
 
-**Video review** (Ctrl+2): made for checking the log against what really happened.
+- **The title** is the most important thing that happened, in any open match.
+- **What stands out:** one row per finding, the worst first: brownouts (with what was drawing the current), restarts, lost connections, errors, cameras that stopped or disagreed, and position jumps. Each shows the few seconds of measurement around it. Click the time to go there; the button opens the page that shows it.
+- **Slow loops** are only counted. Click **Show 35 slow loops** for their times.
+- **Side by side:** lowest battery, highest current, the mechanism that differs the most between matches, farthest off the auto path, camera error and energy. A match clearly apart from the others is bold. Click a value to go to that moment.
+- If the log lacks something this page needs (battery voltage, say), the i beside the title says so.
+
+**Was power OK?** (Ctrl+3 or P): section 2.1.
+
+**The timeline under these two pages** is short: battery voltage per match over auto (hatched) and teleop, with a badge for each thing that stands out. **Drag** in it to move through the match, **click a badge** to go there, **Space** plays, **G** goes to a typed time. The Workbench, What was it doing? and Robot setup have the full timeline (section 5).
+
+**Workbench** (Ctrl+1): your grid of panels and layouts (section 7), with the field list on the left. It stays as you left it while you are on the other pages.
+
+**What was it doing?** (Ctrl+2): made for checking the log against what really happened.
 
 ```
 +-------------------------------+-------------------------------+
@@ -440,16 +460,14 @@ Any panel that lacks what it needs says so and how to log it, and Log info & hea
 - **Moments to check:** position jumps, camera disagreements, brownouts, connection losses and restarts, in match time. Click one to go there. If the log has no robot pose or no camera estimates, the list says so instead of looking clean.
 - Walkthrough: section 2.2.
 
-**Power** (Ctrl+3, P, or the Power button): the battery and current graph across the top, the power report below it. Walkthrough: section 2.1.
+**Robot setup** (Ctrl+4): the field with the field list beside it, to drag fields onto the field and say what they are, and the whole robot profile in tabs. Section 12.
 
-**Robot setup** (Ctrl+4, or the Robot button): the field with the field list beside it, to drag fields onto the field and say what they are, and the whole robot profile in tabs. Section 12.
+Layout and Add panel only show in the Workbench. The other pages' own panels are never saved into your layouts or presets.
 
-Preset and Add panel only show in the Panels view. The views' own panels are never saved into your layouts or presets.
-
-**Several windows** (Ctrl+Shift+N, the Window menu (press Alt), or just start Brownout again): another window on the same logs and the same time, for a second monitor. Put Video review in one and your graphs in the other.
+**Several windows** (Ctrl+Shift+N, the Window menu (press Alt), or just start Brownout again): another window on the same logs and the same time, for a second monitor. Put What was it doing? in one and your graphs in the other.
 
 - **Shared by all windows:** the open logs, their order, colors, offsets and hidden/shown state, the alignment mode, match or whole log, bookmarks, and time: the cursor, the zoom, the selection and playback. Open, close or line up a log in any window and the others do the same; press Play or Pause in any window.
-- **Each window's own:** its view (Panels, Video review, Power, Robot setup), its panels and layout, the sidebar and the timeline height. The window title names its view, and the **Window** menu (press Alt) lists the windows to switch between.
+- **Each window's own:** its page, the match picked in the left column, its panels and layout, the sidebar and the timeline height. The window title names its page, and the **Window** menu (press Alt) lists the windows to switch between.
 - Playback keeps time even when the window you pressed Play in is minimized.
 - Only the first window saves the layout and the session. A later window starts from the saved layout, and what you change in it lasts until you close it. When the first window closes, the next one takes over saving.
 - Settings, presets, robot profiles and video syncs changed in one window reach the others.
@@ -467,7 +485,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
   - a camera's estimate stays 0.5 m or more from the robot's position for at least 0.25 s while enabled;
   - the robot's position jumps 0.25 m or more, faster than a robot drives (usually a vision correction snapping it). Jumps in the first half second of auto or teleop are left out: robot code resets the position there on purpose;
   - each finding names the auto path and commands that were running ("Robot position jumped 0.58 m during ElevatorToHeight");
-  - they show on the timeline, in the console, Compare Matches, Video review and the match report;
+  - they show on the timeline, in the console, What happened?, Compare Matches, What was it doing? and the match report;
   - the thresholds are first guesses.
 - **Robot speed** from the pose (`/Brownout/Pose/Speed`), ignoring jumps; **electrical power** (V times I); **path errors**; **current per subsystem** (`/Brownout/Subsystems/<name>/Current`). All appear in the field list like logged fields.
 - **Brownouts only when the data can show them:** without battery voltage or a brownout flag, the report says brownouts are unknown, never "none".
@@ -515,7 +533,7 @@ Preset and Add panel only show in the Panels view. The views' own panels are nev
 - dragging the timeline keeps the picture moving. With phone video (few keyframes) it updates several times a second rather than every frame;
 - the panel says when the video starts after, or ended before, the current moment.
 
-## 12. Robot setup (header: Robot, Ctrl+4)
+## 12. Robot setup (left column, or Ctrl+4)
 
 A preset says where panels go; a **robot profile** describes the robot and applies to every log from it. **Robot setup** is the one place for it, built around the field (Settings has no Robot tab):
 
@@ -554,7 +572,7 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 - **power subsystems** (subsystem editor):
   - **Suggest** groups motor currents by folder (`Subsystems/Elevator/...` becomes Elevator), preferring supply over stator current;
   - assign PDH or PDP channels (each shows its peak current) or logged current fields (chips with + Field; a field moves from another subsystem);
-  - "Not assigned" is the total minus everything assigned; a channel named in the Power view shows its name on its chip;
+  - "Not assigned" is the total minus everything assigned; a channel named in the power report shows its name on its chip;
   - fields that look like stator current get a warning;
 - **cameras** (camera editor): a name plus any of three field boxes (estimate, tag IDs, tag positions) and where it is mounted. "Copy the cameras found" turns the detected ones into an editable list;
 - **robot appearance** (robot editor, also from the field's Display options):
@@ -621,8 +639,11 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 | Ctrl+B                            | Show / hide the field sidebar                        |
 | Ctrl+T                            | Cycle the timeline height                            |
 | Ctrl+Enter                        | Maximize / restore the active panel                  |
-| Ctrl+1 / Ctrl+2 / Ctrl+3 / Ctrl+4 | Panels / Video review / Power / Robot setup          |
-| P                                 | Power view                                           |
+| H                                 | What happened?                                       |
+| Ctrl+1                            | Workbench                                            |
+| Ctrl+2                            | What was it doing?                                   |
+| Ctrl+3 or P                       | Was power OK?                                        |
+| Ctrl+4                            | Robot setup                                          |
 | Ctrl+Shift+P                      | Potato mode                                          |
 | Ctrl+Shift+N                      | New window on the same logs and time                 |
 | Ctrl+,                            | Settings                                             |
@@ -648,7 +669,9 @@ A preset says where panels go; a **robot profile** describes the robot and appli
 | Timeline                                     | double-click                                                       | show everything it covers                                 |
 | Timeline                                     | Alt-click a track label / "Bookmarks"                              | remove that track / all bookmarks                         |
 | Timeline                                     | drag / double-click its top edge                                   | resize / automatic height                                 |
-| Header                                       | click a log's dot / name                                           | hide or show it / make it primary                         |
+| Left column                                  | click a match's square / name                                      | hide or show it / fade the others                         |
+| Timeline under the pages                     | drag / click a badge                                               | move through the match / go to what stands out            |
+| Was power OK?                                | click a mechanism with an arrow                                    | split it into its motors                                  |
 | Field list                                   | type a type, then Tab                                              | filter by that type                                       |
 | Field list                                   | Ctrl-click / Shift-click / drag a folder                           | select some / a range / add a whole folder                |
 | Field list                                   | double-click a field                                               | add it to the active panel                                |

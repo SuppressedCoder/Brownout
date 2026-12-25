@@ -349,7 +349,10 @@ export function focusedLog(st: SessionState = sessionStore.get()): LogEntry | nu
   return st.logs.find((l) => l.id === st.focusLog && l.visible) ?? null;
 }
 
-/** Whether the pages draw this log faded (another match is picked). */
+/** How strongly a faded match is drawn on a canvas. */
+export const FADED = 0.25;
+
+/** Whether this log is drawn faded (another match is picked). */
 export function isFaded(id: string, st: SessionState = sessionStore.get()): boolean {
   const f = focusedLog(st);
   return !!f && f.id !== id;

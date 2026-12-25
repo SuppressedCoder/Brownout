@@ -222,7 +222,7 @@ function SideBySide({ logs }: { logs: LogEntry[] }) {
   if (!rows.length) return null;
   const many = logs.length > 1;
   return (
-    <section className="side-by-side">
+    <section className={`side-by-side${many ? '' : ' one'}`}>
       <table className="ptable" data-testid="side-by-side">
         <thead>
           <tr>
@@ -234,9 +234,11 @@ function SideBySide({ logs }: { logs: LogEntry[] }) {
                 <LogTag log={l} />
               </th>
             ))}
-            <th scope="col" className="apart">
-              {many ? 'How far apart they are' : ''}
-            </th>
+            {many && (
+              <th scope="col" className="apart">
+                How far apart they are
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -261,7 +263,11 @@ function SideBySide({ logs }: { logs: LogEntry[] }) {
                   </td>
                 );
               })}
-              <td className="apart">{many && <Dots row={r} logs={logs} />}</td>
+              {many && (
+                <td className="apart">
+                  <Dots row={r} logs={logs} />
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

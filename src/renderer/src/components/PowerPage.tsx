@@ -184,6 +184,9 @@ function Summary({ log, logs }: { log: LogEntry; logs: LogEntry[] }) {
 
   const draws = moment ? drawsAt(log, moment.low) : null;
   // the shades go by who drew the most at the moment, and stay the same over the whole match
+  // the one to name: not when it was nearly idle, or when more went to parts nobody has named
+  const top = draws?.mechanisms[0];
+  const biggest = top && top.amps >= 1 && top.amps > (draws.rest ?? 0) ? top : null;
   const order = draws?.mechanisms.map((m) => m.key) ?? [];
   const named = order.slice(0, NAMED);
   const shades = mechanismShades();
@@ -231,7 +234,7 @@ function Summary({ log, logs }: { log: LogEntry; logs: LogEntry[] }) {
               log={log}
               range={range}
               named={named}
-              label={moment && draws?.mechanisms[0] ? { t: moment.low, text: `${draws.mechanisms[0].name} ${draws.mechanisms[0].amps.toFixed(0)} A` } : null}
+              label={moment && biggest ? { t: moment.low, text: `${biggest.name} ${biggest.amps.toFixed(0)} A` } : null}
             />
             <div className="plegend" data-testid="power-legend">
               {named.map((k, i) => (
@@ -669,7 +672,7 @@ function VoltageChart({ log, range, moment, axis }: { log: LogEntry; range: [num
           ctx.fillStyle = pal.fg;
           ctx.textAlign = 'left';
           const text = `${moment.volts.toFixed(1)} V`;
-          fillTextMid(ctx, text, Math.min(x + 9, x1 - ctx.measureText(text).width), yOf((threshold + Math.min(11, hi)) / 2));
+          fillTextMid(ctx, text, Math.min(x + 9, x1 - ctx.measureText(text).width), yOf(Math.max(moment.volts, (threshold + Math.min(11, hi)) / 2)));
         }
       }
       if (axis) drawTimes(ctx, t0, t1, xOf, height - 9);

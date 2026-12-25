@@ -4627,7 +4627,6 @@ input[type='range'] {
   flex: 1;
 }
 .side-by-side {
-  margin-top: auto;
   overflow-x: auto;
 }
 .side-by-side .sec-cell {
@@ -4667,6 +4666,10 @@ input[type='range'] {
   margin: -4.5px 0 0 -4.5px;
   border-radius: 5px;
   box-shadow: 0 0 0 1.5px var(--bg);
+}
+
+.side-by-side.one .ptable {
+  max-width: 480px;
 }
 
 /* Was power OK? */

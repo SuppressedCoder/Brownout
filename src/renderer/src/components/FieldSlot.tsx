@@ -534,6 +534,7 @@ export function FieldList({
   }, [fit]);
   // one row: what doesn't fit leaves the row, and "+N more" follows the last chip that stays
   const moreRef = useRef<HTMLButtonElement>(null);
+  const moreRoom = useRef(0);
   const [cut, setCut] = useState<{ fields: number } | null>(null);
   useLayoutEffect(() => {
     const el = rootRef.current;
@@ -552,7 +553,10 @@ export function FieldList({
         // "+N more" comes right after, so the row never has an empty gap in it. While typing, + Field
         // keeps its place too.
         if (more) more.style.display = '';
-        const reserve = (more ? more.offsetWidth + 4 : 0) + (typing ? add.offsetWidth + 4 : 0);
+        // Room for the widest label it has had: "All fields" is wider than "+1 more", so measuring
+        // the current one can hide a chip, change the label, fit the chip again, and so on for good.
+        if (more) moreRoom.current = Math.max(moreRoom.current, more.offsetWidth);
+        const reserve = (more ? moreRoom.current + 4 : 0) + (typing ? add.offsetWidth + 4 : 0);
         const limit = right - reserve;
         let hidden = 0;
         let cutting = false;
